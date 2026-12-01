@@ -1,0 +1,12 @@
+{
+  "description": "Сад на гексах: пошаговая стратегия на шестиугольном поле по правилам Slay в садовой теме.",
+  "engines": {
+    "node": ">=16"
+  },
+  "name": "my-garden-wars",
+  "private": true,
+  "scripts": {
+    "test": "node tests/engine.test.js"
+  },
+  "version": "1.0.0"
+}
