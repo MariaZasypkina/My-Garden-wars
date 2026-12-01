@@ -1,53 +1,53 @@
-# Сад на гексах
+# Garden Wars (Сад на гексах)
 
-Пошаговая стратегия на шестиугольном поле по правилам Slay в садовой теме:
-вы с садовниками против четырёх фракций вредителей: гусениц, птиц, енотов
-и слизней. Цель: захватить весь сад.
+A turn-based strategy on a hexagonal field, following the rules of Slay in a garden theme:
+you with your gardeners against four pest factions: caterpillars, birds, raccoons,
+and slugs. Goal: capture the whole garden.
 
-## Как запустить
+## How to run
 
-Просто откройте `index.html` в браузере (двойной щелчок). Сборка не нужна:
-это обычная статическая страница, работает и с локального диска, и на
-GitHub Pages.
+Just open `index.html` in a browser (double-click). No build step:
+this is a plain static page, it works from a local disk and on GitHub Pages.
 
-## Правила (кратко)
+## Rules (short version)
 
-- Соседние клетки одного хозяина образуют территорию. У территории из двух
-  и более клеток есть столица (у вас домик) и своя казна: в начале хода
-  территория получает 1 монету за каждую клетку без сорняка и платит
-  жалованье своим юнитам.
-- Купить можно только садовника силы 1 за 10 монет. Жалованье: 2, 6, 18, 54
-  монеты за ход по силе 1-4. Сильные юниты получаются только слиянием двух
-  послабее (максимум сила 4).
-- Купленный юнит ходит сразу в тот же ход. Слияние сохраняет ход, если оба
-  юнита ещё не тратили действие. Очистка сорняка или пенька тратит ход.
-- Атака проходит, только если сила атакующего строго больше защиты клетки.
-  Защита: сила юнита, пугало 2, логово 1, пенёк 1, плюс то же на соседних
-  клетках того же хозяина.
-- Если территории не хватает монет на жалованье, погибают все её юниты,
-  остаются пеньки, казна обнуляется.
-- Наша фишка: захват именно столицы врага забирает и всю казну её
-  территории. Простое разрезание территории лишь делит казну между частями.
-- Лужи и валуны непроходимы: их нельзя захватить или занять. Каждый новый
-  сад имеет свою форму, это не прямоугольник.
+- Adjacent hexes of one owner form a territory. A territory of two or
+  more hexes has a capital (yours is a cottage) and its own treasury: at the
+  start of a turn the territory gains 1 coin for each hex without weeds and pays
+  wages to its units.
+- You can only buy a strength-1 gardener for 10 coins. Wages: 2, 6, 18, 54
+  coins per turn for strength 1-4. Stronger units come only from merging two
+  weaker ones (max strength 4).
+- A bought unit acts immediately, in the same turn. A merge keeps the move if
+  neither unit has spent its action yet. Clearing a weed or a stump spends the move.
+- An attack succeeds only if the attacker's strength is strictly greater than
+  the hex's defense. Defense: the unit's strength, scarecrow 2, den 1, stump 1,
+  plus the same on adjacent hexes of the same owner.
+- If a territory cannot pay its units' wages, all its units die, leaving stumps,
+  and the treasury is zeroed.
+- Our signature feature: capturing the enemy's capital takes the whole treasury
+  of its territory. Simply cutting a territory only splits its treasury between
+  the parts.
+- Puddles and boulders are impassable: they cannot be captured or occupied. Every
+  new garden has its own shape, it is not a rectangle.
 
-## Структура проекта
+## Project structure
 
-- `index.html` — страница игры (разметка, правила, подключение стилей и скриптов)
-- `styles.css` — все стили
-- `src/constants.js` — константы, фракции, состояние игры, вспомогательные функции
-- `src/territories.js` — территории, казна, защита клеток
-- `src/mapgen.js` — генерация сада (форма, лужи, валуны, стартовое деление)
-- `src/turn.js` — начало хода стороны и конец хода
-- `src/actions.js` — захват клеток, ходы юнитов, покупки, клики по полю
-- `src/ai.js` — ход вредителей (ИИ)
-- `src/undo.js` — отмена хода
-- `src/icons.js` — SVG-иконки юнитов, пугал, сорняков, луж и валунов
-- `src/render.js` — отрисовка поля и панелей
-- `src/main.js` — привязка событий и запуск игры
-- `tests/engine.test.js` — дымовой тест движка (Node)
+- `index.html` — the game page (markup, rules, styles and scripts)
+- `styles.css` — all styles
+- `src/constants.js` — constants, factions, game state, helpers
+- `src/territories.js` — territories, treasury, hex defense
+- `src/mapgen.js` — garden generation (shape, puddles, boulders, initial split)
+- `src/turn.js` — start of a side's turn and end of turn
+- `src/actions.js` — hex capture, unit moves, purchases, clicks on the field
+- `src/ai.js` — pest turns (AI)
+- `src/undo.js` — undo
+- `src/icons.js` — SVG icons for units, scarecrows, weeds, puddles, and boulders
+- `src/render.js` — board and panel rendering
+- `src/main.js` — event bindings and game start
+- `tests/engine.test.js` — engine smoke test (Node)
 
-## Тесты
+## Tests
 
 ```sh
 npm test

@@ -1,5 +1,5 @@
 {
-  "description": "Сад на гексах: пошаговая стратегия на шестиугольном поле по правилам Slay в садовой теме.",
+  "description": "Garden Wars: a turn-based strategy on a hexagonal field following the rules of Slay in a garden theme.",
   "engines": {
     "node": ">=16"
   },
