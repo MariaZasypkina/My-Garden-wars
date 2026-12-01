@@ -1,6 +1,6 @@
 # Garden Wars
 
-A turn-based strategy on a hexagonal field, following the rules of Slay in a garden theme:
+A turn-based strategy on a hexagonal field, in a garden theme:
 you with your gardeners against four pest factions: caterpillars, birds, raccoons,
 and slugs. Goal: capture the whole garden.
 
