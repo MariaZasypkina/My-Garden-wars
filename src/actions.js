@@ -41,7 +41,7 @@ function captureHex(fromKey, toKey) {
       : victimWasCapital ? "логово" : "клетку";
     logMsg("Ваш " + faction("player").units[unit.level].toLowerCase() + " захватил у " +
       faction(victim).plural.toLowerCase() + ": " + what + ".", "good");
-    if (stolen > 0) logMsg("Вы взяли столицу врага и забрали её казну: +" + stolen + " монет в казну вашей территории.", "good");
+    if (stolen > 0) logMsg("Вы взяли столицу врага и забрали всю её казну в казну вашей территории.", "good");
     if (terrsOf(owner).length < myTerrsBefore) logMsg("Ваши территории соединились, казна теперь общая, а столицей осталась столица атакующей территории.", "good");
     if (terrsOf(victim).length > victimTerrsBefore) logMsg("Территория вредителей разрезана на части, деньги поделены между частями.", "good");
     if (!tilesOf(victim).length) logMsg(faction(victim).plural + " полностью выгнаны из сада!", "good");
@@ -68,7 +68,6 @@ function attackTargets(unitKey) {
   });
   return out;
 }
-
 /* ================= Действия игрока ================= */
 function selectedTerr() {
   if (!S.sel) return null;

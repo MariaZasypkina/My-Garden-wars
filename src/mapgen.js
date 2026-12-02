@@ -144,8 +144,8 @@ function newGame(diffName) {
   var mine = terrsOf("player").filter(function (t) { return !t.orphan; });
   if (mine.length) S.sel = mine[0].capital;
 
-  // Случайный порядок ходов первого раунда: вредители, которым выпало
-  // ходить раньше игрока, делают свой первый ход сразу, до игрока.
+  // Случайный порядок ходов выбирается один раз, на всю игру: вредители,
+  // которым выпало ходить раньше игрока, делают свой первый ход сразу, до игрока.
   S.order = shuffle(FACTIONS.map(function (f) { return f.id; }));
   var pIdx0 = S.order.indexOf("player");
   S.order.slice(0, pIdx0).forEach(function (fid) {
@@ -153,7 +153,7 @@ function newGame(diffName) {
   });
   checkEnd();
 
-  logMsg("Порядок ходов в первом раунде: " + orderText() + ". В каждом раунде порядок перемешивается заново.", "good");
+  logMsg("Порядок ходов: " + orderText() + ". Он выбран случайно один раз и останется таким всю игру.", "good");
   logMsg("Сад поделён между вами и четырьмя вредителями. У каждой территории своя казна: 10 монет. Лужи и валуны непроходимы, их нельзя захватить. Удачи!", "good");
   pushUndo();
   renderAll();

@@ -61,12 +61,11 @@ function startTurn(owner) {
     if (t.owner === owner && t.occ && t.occ.kind === "unit") t.occ.moved = false;
   });
 }
-
-/* ================= Конец хода и случайный порядок =================
-   Порядок всех пяти сторон перемешивается в начале каждого раунда.
-   Вредители после игрока в порядке ходят сразу после нажатия «Завершить
-   ход», вредители перед игроком в новом порядке ходят до начала хода
-   игрока. Так ни у кого нет постоянного преимущества первого хода. */
+/* ================= Конец хода и порядок ходов =================
+   Порядок всех пяти сторон выбирается случайно один раз, в начале игры,
+   и дальше не меняется. Вредители после игрока в порядке ходят сразу
+   после нажатия «Завершить ход», вредители перед игроком ходят до
+   начала хода игрока в следующем раунде, в том же порядке. */
 function orderText() {
   if (!S || !S.order) return "";
   return S.order.map(function (id) { return id === "player" ? "Вы" : faction(id).plural; }).join(" → ");
@@ -105,8 +104,7 @@ function endTurn() {
   runFoesSeq(after, function (stopped) {
     if (stopped || S.over) { S.busy = false; renderAll(); return; }
     S.turn++;
-    S.order = shuffle(FACTIONS.map(function (f) { return f.id; }));
-    logMsg("Раунд " + S.turn + ". Порядок ходов: " + orderText() + ".");
+    logMsg("Раунд " + S.turn + ". Порядок ходов тот же, что в начале игры: " + orderText() + ".");
     var before = S.order.slice(0, S.order.indexOf("player"));
     runFoesSeq(before, function (stopped2) {
       if (stopped2 || S.over) { S.busy = false; renderAll(); return; }

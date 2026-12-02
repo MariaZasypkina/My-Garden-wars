@@ -32,7 +32,7 @@ var FACTION_SHADES = {
   rak: { light: ["#b0946e", "#c9b294", "#dcc7a8"], dark: ["#5f5040", "#77644c", "#87755c"] },
   slug: { light: ["#b28fc4", "#cdb1d8", "#decbe8"], dark: ["#5a4468", "#6f5580", "#7f6394"] }
 };
-var WATER_SHADES = { light: ["#749fb2", "#557d92"], dark: ["#42687c", "#355564"] };
+var WATER_SHADES = { light: ["#a9cfdd", "#7fb0c4"], dark: ["#5d8296", "#47687c"] };
 function schemeName() {
   return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
@@ -85,8 +85,8 @@ function terrDepth() {
   });
   return shade;
 }
-/* Путь общей стороны двух соседних гексов: для периметров и тонких подсказок. */
-function sharedEdgePath(k, n, size) {
+/* Концы общей стороны двух соседних гексов. */
+function sharedEdgeEnds(k, n, size) {
   var a = center(k), b = center(n);
   var corners = hexCorners(a[0], a[1], size);
   var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
@@ -96,7 +96,42 @@ function sharedEdgePath(k, n, size) {
     var d = Math.hypot((p[0] + q[0]) / 2 - mx, (p[1] + q[1]) / 2 - my);
     if (d < bd) { bd = d; best = [p, q]; }
   }
+  return best;
+}
+/* Путь общей стороны двух соседних гексов: для периметров и тонких подсказок. */
+function sharedEdgePath(k, n, size) {
+  var best = sharedEdgeEnds(k, n, size);
   return "M" + best[0][0].toFixed(1) + " " + best[0][1].toFixed(1) + " L" + best[1][0].toFixed(1) + " " + best[1][1].toFixed(1);
+}
+/* Та же сторона, но слегка волнистая: середина дугой уходит то наружу,
+   то внутрь, поэтому край лужи плавный, а не из прямых отрезков. */
+function wavyEdgePath(k, n, size) {
+  var ends = sharedEdgeEnds(k, n, size);
+  var p = ends[0], q = ends[1];
+  var a = center(k);
+  var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+  var nx = mx - a[0], ny = my - a[1];
+  var nl = Math.hypot(nx, ny) || 1;
+  var cr = parseKey(k), cn = parseKey(n);
+  var sgn = ((cr[0] * 7 + cr[1] * 13 + cn[0] * 3 + cn[1] * 5) % 2 === 0) ? 1 : -1;
+  var amp = 2.4 * sgn;
+  var cxp = mx + nx / nl * amp, cyp = my + ny / nl * amp;
+  return "M" + p[0].toFixed(1) + " " + p[1].toFixed(1) + " Q" + cxp.toFixed(1) + " " + cyp.toFixed(1) + " " + q[0].toFixed(1) + " " + q[1].toFixed(1);
+}
+/* Волнистый замкнутый контур гекса: для клеток воды у самого края сетки. */
+function wavyHexPath(cx, cy, size, seed) {
+  var corners = hexCorners(cx, cy, size);
+  var d = "";
+  for (var i = 0; i < 6; i++) {
+    var p = corners[i], q = corners[(i + 1) % 6];
+    var mx = (p[0] + q[0]) / 2, my = (p[1] + q[1]) / 2;
+    var nx = mx - cx, ny = my - cy;
+    var nl = Math.hypot(nx, ny) || 1;
+    var amp = ((seed + i) % 2 === 0 ? 1 : -1) * 2.2;
+    var cxp = mx + nx / nl * amp, cyp = my + ny / nl * amp;
+    d += (i === 0 ? "M" + p[0].toFixed(1) + " " + p[1].toFixed(1) : "") + " Q" + cxp.toFixed(1) + " " + cyp.toFixed(1) + " " + q[0].toFixed(1) + " " + q[1].toFixed(1);
+  }
+  return d + " Z";
 }
 
 function renderBoard() {
@@ -133,19 +168,20 @@ function renderBoard() {
     var hexPath = roundedHexPath(cx, cy, HEX - 2.5);
     if (t.blocked === "water") {
       // Вода одним пятном: увеличенные гексы тем же цветом, что и заливка,
-      // без внутренних границ. Контур только по внешнему краю скопления,
-      // волны не на каждой клетке, чтобы вода не перетягивала взгляд.
+      // без внутренних границ. Сама вода светлая и полупрозрачная, а контур
+      // по внешнему краю скопления слегка волнистый, не из прямых линий.
+      // Волны не на каждой клетке, чтобы вода не перетягивала взгляд.
       var wsh = WATER_SHADES[scheme];
       var crw = parseKey(k);
       out += '<g class="hex blocked" data-key="' + k + '">'
-        + '<path class="face" fill="' + wsh[0] + '" stroke="' + wsh[0] + '" stroke-width="2" d="' + roundedHexPath(cx, cy, HEX - 0.6) + '"/>'
+        + '<path class="face" fill="' + wsh[0] + '" fill-opacity="0.85" stroke="' + wsh[0] + '" stroke-opacity="0.85" stroke-width="2" d="' + roundedHexPath(cx, cy, HEX - 0.6) + '"/>'
         + ((crw[0] + crw[1]) % 2 === 0 ? '<g class="piece" transform="translate(' + cx + "," + cy + ')">' + waterSVG() + "</g>" : "")
         + "</g>";
       neighbors(k).forEach(function (n) {
         var nt = tile(n);
-        if (!nt || nt.blocked !== "water") edges += '<path class="edge edge-water" d="' + sharedEdgePath(k, n, HEX - 1.2) + '"/>';
+        if (!nt || nt.blocked !== "water") edges += '<path class="edge edge-water" d="' + wavyEdgePath(k, n, HEX - 1.2) + '"/>';
       });
-      if (neighbors(k).length < 6) edges += '<path class="edge edge-water" d="' + roundedHexPath(cx, cy, HEX - 1.2) + '"/>';
+      if (neighbors(k).length < 6) edges += '<path class="edge edge-water" d="' + wavyHexPath(cx, cy, HEX - 1.2, crw[0] * 3 + crw[1]) + '"/>';
       if (S.sel === k) edges += '<path class="edge edge-sel" d="' + roundedHexPath(cx, cy, HEX - 1.2) + '"/>';
       return;
     }
@@ -208,12 +244,12 @@ function occName(t) {
 function renderInfo() {
   var box = document.getElementById("tileInfo");
   if (!S.sel || !tile(S.sel)) {
-    box.innerHTML = '<span class="empty">Нажмите на клетку поля, чтобы посмотреть, что на ней и какая у её территории казна.</span>';
+    box.innerHTML = '<span class="empty">Нажмите на клетку поля, чтобы посмотреть, что на ней. Казна видна только у ваших территорий.</span>';
     return;
   }
   var k = S.sel, t = tile(k);
   if (!t || t.outside) {
-    box.innerHTML = '<span class="empty">Нажмите на клетку поля, чтобы посмотреть, что на ней и какая у её территории казна.</span>';
+    box.innerHTML = '<span class="empty">Нажмите на клетку поля, чтобы посмотреть, что на ней. Казна видна только у ваших территорий.</span>';
     return;
   }
   if (t.blocked) {
@@ -231,12 +267,17 @@ function renderInfo() {
   if (terr.orphan) {
     rows += '<div class="row"><span>Территория</span><b>одиночная клетка, казны нет</b></div>';
   } else {
-    var inc = terrIncome(terr), wag = terrWages(terr);
-    rows += '<div class="row"><span>Территория</span><b>' + terr.hexes.length + " клеток</b></div>"
-      + '<div class="row"><span>Казна территории</span><b>' + terr.money + " монет</b></div>"
-      + '<div class="row"><span>Доход / жалованье</span><b>+' + inc + " / −" + wag + "</b></div>";
-    if (terr.owner === "player" && terr.money + inc < wag)
-      rows += '<div class="row"><span>Прогноз</span><b class="neg">банкротство в начале хода: погибнут все юниты</b></div>';
+    rows += '<div class="row"><span>Территория</span><b>' + terr.hexes.length + " клеток</b></div>";
+    if (terr.owner === "player") {
+      var inc = terrIncome(terr), wag = terrWages(terr);
+      rows += '<div class="row"><span>Казна территории</span><b>' + terr.money + " монет</b></div>"
+        + '<div class="row"><span>Доход / жалованье</span><b>+' + inc + " / −" + wag + "</b></div>";
+      if (terr.money + inc < wag)
+        rows += '<div class="row"><span>Прогноз</span><b class="neg">банкротство в начале хода: погибнут все юниты</b></div>';
+    } else {
+      // Сколько денег у вредителей, игрок не знает: ни казны, ни дохода.
+      rows += '<div class="row"><span>Казна территории</span><b>неизвестна</b></div>';
+    }
   }
   box.innerHTML = rows;
 }
@@ -257,14 +298,28 @@ function renderStats() {
 }
 
 function renderFactions() {
-  document.getElementById("orderLine").textContent = "Порядок ходов в этом раунде: " + orderText() + ".";
-  var ul = document.getElementById("factionList");
-  ul.innerHTML = FACTIONS.map(function (f) {
-    var n = tilesOf(f.id).length;
-    var terrs = terrsOf(f.id).filter(function (t) { return !t.orphan; }).length;
-    return '<li class="' + (n === 0 ? "out" : "") + '"><span class="dot" style="background:var(--f-' + f.id + ')"></span>' +
-      '<span class="nm2">' + (f.id === "player" ? "Вы: садовники" : f.plural) + "</span>" +
-      '<span class="cnt">' + (n === 0 ? "выгнаны" : n + " клеток, территорий: " + terrs) + "</span></li>";
+  document.getElementById("orderLine").textContent = "Порядок ходов на всю игру: " + orderText() + ".";
+  // Диаграмма вместо таблицы: участники по убыванию числа клеток,
+  // длина полосы пропорциональна числу клеток лидера. Денег вредителей
+  // здесь нет и быть не должно: их казна игроку не видна.
+  var rows = FACTIONS.map(function (f) {
+    return {
+      f: f,
+      n: tilesOf(f.id).length,
+      terrs: terrsOf(f.id).filter(function (t) { return !t.orphan; }).length
+    };
+  });
+  rows.sort(function (a, b) { return b.n - a.n; });
+  var max = 1;
+  rows.forEach(function (r) { if (r.n > max) max = r.n; });
+  document.getElementById("factionList").innerHTML = rows.map(function (r) {
+    var pct = Math.round(r.n / max * 100);
+    return '<div class="fbar' + (r.n === 0 ? " out" : "") + '"><span class="dot" style="background:var(--f-' + r.f.id + ')"></span>'
+      + '<span class="fname">' + (r.f.id === "player" ? "Вы: садовники" : r.f.plural) + "</span>"
+      + '<span class="ftrack"><span class="ffill" style="width:' + pct + '%;background:var(--f-' + r.f.id + ')"></span></span>'
+      + '<span class="fnum">' + (r.n === 0 ? "выгнаны" : r.n) + "</span>"
+      + (r.n > 0 ? '<span class="fterr">терр. ' + r.terrs + "</span>" : "")
+      + "</div>";
   }).join("");
 }
 
@@ -301,7 +356,7 @@ function renderHint() {
   var h = document.getElementById("hintText");
   var txt;
   if (S.over) txt = "Игра окончена. Сгенерируйте новый сад, чтобы сыграть ещё.";
-  else if (S.busy) txt = "Ход вредителей по случайному порядку этого раунда: " + orderText() + ".";
+  else if (S.busy) txt = "Идёт ход вредителей. Порядок ходов: " + orderText() + ".";
   else if (S.buy === "unit") txt = "Выберите клетку выбранной территории для садовника. Можно на сорняк (сразу выполет), на пенька (уберёт) или на своего садовника (слияние).";
   else if (S.buy === "scarecrow") txt = "Выберите пустую клетку выбранной территории без сорняка для пугала.";
   else if (S.selUnit) txt = "Юнит выбран. Зелёная обводка: куда можно внутри территории, красная: кого можно атаковать. Простое перемещение по своей территории ход не тратит. Качающиеся и подсвеченные юниты ещё не ходили.";
