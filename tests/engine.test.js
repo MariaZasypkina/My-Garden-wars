@@ -10,6 +10,8 @@ const vm = require("vm");
 const SRC = path.join(__dirname, "..", "src");
 
 /* --- заглушка document: движку нужен только минимальный DOM --- */
+/* --- заглушка window: schemeName() читает matchMedia для градиентов --- */
+const windowStub = { matchMedia: () => ({ matches: false }) };
 const elements = {};
 function makeEl() {
   return {
@@ -46,6 +48,7 @@ const ctx = vm.createContext({
   console, JSON, Map, Set, setTimeout, clearTimeout,
   Math: mathStub,
   document: documentStub,
+  window: windowStub,
 });
 
 const FILES = [
@@ -118,9 +121,14 @@ test("генерация сада: деление, казна, связност�
     });
   }
   eq(seen.size, playable, "игровые клетки одним связным участком");
-  // стартовая казна каждой территории
+  // стартовая казна: у игрока ещё не было хода, поэтому его территории
+  // по-прежнему при стартовых 10. Вредители, которым выпало ходить раньше
+  // игрока в первом раунде, свой первый ход уже сделали: их казна
+  // изменилась на доход минус жалованье, но не ушла в минус.
   st.terrs.forEach((terr) => {
-    if (!terr.orphan) eq(terr.money, 10, "стартовая казна территории");
+    if (terr.orphan) return;
+    if (terr.owner === "player") eq(terr.money, 10, "стартовая казна территории игрока");
+    ok(terr.money >= 0, "казна не отрицательна");
   });
   // отрисовка: SVG поля собрана
   ok(elements.board.innerHTML.length > 5000, "поле отрисовано");
@@ -193,8 +201,12 @@ test("банкротство: юниты погибают, казна ноль",
 });
 
 test("захват столицы забирает казну, отмена возвращает деньги", () => {
-  freshGame(999);
-  const target = (() => {
+  // Подходящая позиция (столица врага рядом с клеткой игрока) зависит от
+  // случайной карты: перебираем семена, пока не найдём такую.
+  let target = null;
+  for (let seed = 999; seed < 999 + 50 && !target; seed++) {
+    freshGame(seed);
+    target = (() => {
     for (const fid of ["gus", "bird", "rak", "slug"]) {
       for (const terr of ctx.terrsOf(fid)) {
         if (terr.orphan || !terr.capital) continue;
@@ -210,7 +222,8 @@ test("захват столицы забирает казну, отмена во
       }
     }
     return null;
-  })();
+    })();
+  }
   ok(target, "нашлась столица врага рядом с клеткой игрока");
   const { victimTerr, capitalHex, fromHex, attackerTerr } = target;
   // расчистить защиту столицы, чтобы атака силой 4 точно прошла

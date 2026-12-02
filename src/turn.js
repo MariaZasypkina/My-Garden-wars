@@ -62,17 +62,21 @@ function startTurn(owner) {
   });
 }
 
-/* ================= Конец хода ================= */
-function endTurn() {
-  if (S.busy || S.over) return;
-  S.busy = true; S.selUnit = null; S.buy = null;
-  renderAll();
-  var order = FACTIONS.map(function (f) { return f.id; }).filter(function (id) { return id !== "player"; });
+/* ================= Конец хода и случайный порядок =================
+   Порядок всех пяти сторон перемешивается в начале каждого раунда.
+   Вредители после игрока в порядке ходят сразу после нажатия «Завершить
+   ход», вредители перед игроком в новом порядке ходят до начала хода
+   игрока. Так ни у кого нет постоянного преимущества первого хода. */
+function orderText() {
+  if (!S || !S.order) return "";
+  return S.order.map(function (id) { return id === "player" ? "Вы" : faction(id).plural; }).join(" → ");
+}
+function runFoesSeq(list, done) {
   var idx = 0;
   function step() {
-    if (S.over) { S.busy = false; renderAll(); return; }
-    if (idx < order.length) {
-      var fid = order[idx++];
+    if (S.over) { S.busy = false; renderAll(); if (done) done(true); return; }
+    if (idx < list.length) {
+      var fid = list[idx++];
       if (tilesOf(fid).length) {
         startTurn(fid);
         aiPlay(fid);
@@ -80,17 +84,35 @@ function endTurn() {
         renderAll();
       }
       setTimeout(step, 420);
-    } else {
-      S.turn++;
-      startTurn("player");
-      S.undoStack = [];
-      pushUndo();
-      S.busy = false;
-      checkEnd();
-      renderAll();
-    }
+    } else if (done) done(false);
   }
   setTimeout(step, 350);
+}
+function beginPlayerTurn() {
+  startTurn("player");
+  S.undoStack = [];
+  pushUndo();
+  S.busy = false;
+  checkEnd();
+  renderAll();
+}
+function endTurn() {
+  if (S.busy || S.over) return;
+  S.busy = true; S.selUnit = null; S.buy = null;
+  renderAll();
+  if (!S.order) S.order = shuffle(FACTIONS.map(function (f) { return f.id; }));
+  var after = S.order.slice(S.order.indexOf("player") + 1);
+  runFoesSeq(after, function (stopped) {
+    if (stopped || S.over) { S.busy = false; renderAll(); return; }
+    S.turn++;
+    S.order = shuffle(FACTIONS.map(function (f) { return f.id; }));
+    logMsg("Раунд " + S.turn + ". Порядок ходов: " + orderText() + ".");
+    var before = S.order.slice(0, S.order.indexOf("player"));
+    runFoesSeq(before, function (stopped2) {
+      if (stopped2 || S.over) { S.busy = false; renderAll(); return; }
+      beginPlayerTurn();
+    });
+  });
 }
 
 function checkEnd() {

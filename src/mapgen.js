@@ -48,7 +48,7 @@ function newGame(diffName) {
   S = {
     tiles: tiles, terrs: [], turn: 1, diff: diffName || "normal",
     sel: null, selUnit: null, buy: null, over: false, busy: false,
-    log: [], lastPlaced: null, undoStack: [], capitalPreference: null
+    log: [], lastPlaced: null, undoStack: [], capitalPreference: null, order: null
   };
 
   // Форма поля: каждый раз новый неровный контур, а не прямоугольник.
@@ -85,8 +85,10 @@ function newGame(diffName) {
   });
 
   // Весь сад поделён между пятью участниками: по три территории 5, 4 и 4 клетки.
+  // Порядок рассеивания случаен: раньше еноты всегда расселялись четвёртыми,
+  // когда свободного места уже меньше, и от этого могли вылетать первыми.
   var sizes = [5, 4, 4];
-  FACTIONS.forEach(function (f) {
+  shuffle(FACTIONS.slice()).forEach(function (f) {
     sizes.forEach(function (size) {
       var tries = 0, placed = null;
       while (!placed && tries++ < 300) {
@@ -118,7 +120,8 @@ function newGame(diffName) {
       if (ns.length) t.owner = tiles.get(ns[rnd(ns.length)]).owner;
     });
   }
-  tiles.forEach(function (t) { if (!t.owner && !t.outside && !t.blocked) t.owner = "slug"; });
+  // Изолированные остатки не достаются автоматически последней фракции.
+  tiles.forEach(function (t) { if (!t.owner && !t.outside && !t.blocked) t.owner = FACTIONS[rnd(FACTIONS.length)].id; });
 
   computeTerrs();
   S.terrs.forEach(function (terr) {
@@ -141,6 +144,16 @@ function newGame(diffName) {
   var mine = terrsOf("player").filter(function (t) { return !t.orphan; });
   if (mine.length) S.sel = mine[0].capital;
 
+  // Случайный порядок ходов первого раунда: вредители, которым выпало
+  // ходить раньше игрока, делают свой первый ход сразу, до игрока.
+  S.order = shuffle(FACTIONS.map(function (f) { return f.id; }));
+  var pIdx0 = S.order.indexOf("player");
+  S.order.slice(0, pIdx0).forEach(function (fid) {
+    if (tilesOf(fid).length) { startTurn(fid); aiPlay(fid); }
+  });
+  checkEnd();
+
+  logMsg("Порядок ходов в первом раунде: " + orderText() + ". В каждом раунде порядок перемешивается заново.", "good");
   logMsg("Сад поделён между вами и четырьмя вредителями. У каждой территории своя казна: 10 монет. Лужи и валуны непроходимы, их нельзя захватить. Удачи!", "good");
   pushUndo();
   renderAll();

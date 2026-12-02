@@ -23,6 +23,82 @@ function center(k) {
   return [HEX * Math.sqrt(3) * (c + 0.5 * (r % 2)) + HEX, HEX * 1.5 * r + HEX];
 }
 
+/* Оттенки территории: [внешняя граница, середина, глубь]. Цвет плавно
+   темнеет к границе всей территории, а не к краям каждого гекса. */
+var FACTION_SHADES = {
+  player: { light: ["#8fb95e", "#a9cf7d", "#c4e29b"], dark: ["#4a702c", "#5d8a38", "#719f47"] },
+  gus: { light: ["#dfae42", "#eec96e", "#f6dc96"], dark: ["#7d6424", "#9a7c2e", "#ad8f3c"] },
+  bird: { light: ["#7e97c9", "#9fb4dd", "#c0cfe9"], dark: ["#4d6589", "#5f7ca6", "#718cb3"] },
+  rak: { light: ["#b0946e", "#c9b294", "#dcc7a8"], dark: ["#5f5040", "#77644c", "#87755c"] },
+  slug: { light: ["#b28fc4", "#cdb1d8", "#decbe8"], dark: ["#5a4468", "#6f5580", "#7f6394"] }
+};
+var WATER_SHADES = { light: ["#749fb2", "#557d92"], dark: ["#42687c", "#355564"] };
+function schemeName() {
+  return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+function hexCorners(cx, cy, size) {
+  var pts = [];
+  for (var i = 0; i < 6; i++) {
+    var a = Math.PI / 180 * (60 * i - 30);
+    pts.push([cx + size * Math.cos(a), cy + size * Math.sin(a)]);
+  }
+  return pts;
+}
+/* Глубина клетки внутри её территории: 0 у внешней границы, дальше внутрь больше. */
+function terrDepth() {
+  var depth = new Map();
+  S.tiles.forEach(function (t, k) {
+    if (t.outside || t.blocked || !t.owner) return;
+    var border = neighbors(k).length < 6;
+    neighbors(k).forEach(function (n) {
+      var nt = tile(n);
+      if (!nt || nt.outside || nt.blocked || nt.terr !== t.terr) border = true;
+    });
+    if (border) depth.set(k, 0);
+  });
+  var changed = true, guard = 0;
+  while (changed && guard++ < 10) {
+    changed = false;
+    S.tiles.forEach(function (t, k) {
+      if (t.outside || t.blocked || !t.owner || depth.has(k)) return;
+      var min = 99;
+      neighbors(k).forEach(function (n) {
+        var nt = tile(n);
+        if (nt && nt.terr === t.terr && depth.has(n)) min = Math.min(min, depth.get(n));
+      });
+      if (min < 99) { depth.set(k, Math.min(min + 1, 2)); changed = true; }
+    });
+  }
+  S.tiles.forEach(function (t, k) {
+    if (!t.outside && !t.blocked && t.owner && !depth.has(k)) depth.set(k, 2);
+  });
+  // На этом поле территории часто толщиной в две клетки, полностью внутренних
+  // клеток почти нет, поэтому оттенок зависит ещё и от доли своих соседей:
+  // чем больше соседей той же территории, тем светлее клетка.
+  var shade = new Map();
+  S.tiles.forEach(function (t, k) {
+    if (t.outside || t.blocked || !t.owner) return;
+    var same = 0;
+    neighbors(k).forEach(function (n) { var nt = tile(n); if (nt && nt.terr === t.terr) same++; });
+    var byNeigh = same >= 4 ? 2 : same >= 2 ? 1 : 0;
+    shade.set(k, Math.max(depth.get(k) || 0, byNeigh));
+  });
+  return shade;
+}
+/* Путь общей стороны двух соседних гексов: для периметров и тонких подсказок. */
+function sharedEdgePath(k, n, size) {
+  var a = center(k), b = center(n);
+  var corners = hexCorners(a[0], a[1], size);
+  var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+  var best = null, bd = 1e18;
+  for (var i = 0; i < 6; i++) {
+    var p = corners[i], q = corners[(i + 1) % 6];
+    var d = Math.hypot((p[0] + q[0]) / 2 - mx, (p[1] + q[1]) / 2 - my);
+    if (d < bd) { bd = d; best = [p, q]; }
+  }
+  return "M" + best[0][0].toFixed(1) + " " + best[0][1].toFixed(1) + " L" + best[1][0].toFixed(1) + " " + best[1][1].toFixed(1);
+}
+
 function renderBoard() {
   var svg = document.getElementById("board");
   var w = HEX * Math.sqrt(3) * (COLS + 0.5) + HEX * 0.6;
@@ -39,38 +115,82 @@ function renderBoard() {
       atkSet = attackTargets(S.selUnit);
     }
   }
-  var out = "";
+  var scheme = schemeName();
+  var depth = terrDepth();
+  var edges = "";
+  // Газон под всем полем: прорехи формы и щели между гексами больше не тёмные.
+  var out = '<rect x="0" y="0" width="' + w.toFixed(0) + '" height="' + h.toFixed(0) + '" fill="' + (scheme === "dark" ? "#26331a" : "#dde7c4") + '"/>';
+  S.tiles.forEach(function (t, k) {
+    if (!t.outside) return;
+    var cr0 = parseKey(k), hash = (cr0[0] * 37 + cr0[1] * 91) % 10;
+    var ctr0 = center(k);
+    if (hash < 3) out += '<g class="lawn-decor" transform="translate(' + ctr0[0] + "," + ctr0[1] + ')" opacity="0.55"><path d="M-5 5 Q-4 -3 -7 -7 M0 5 Q0 -4 0 -9 M5 5 Q4 -3 7 -7" stroke="' + (scheme === "dark" ? "#42582c" : "#9db877") + '" stroke-width="1.7" fill="none" stroke-linecap="round"/></g>';
+    else if (hash === 7) out += '<g class="lawn-decor" transform="translate(' + ctr0[0] + "," + ctr0[1] + ')"><circle r="2.4" fill="' + (scheme === "dark" ? "#7d94c0" : "#ffffff") + '" opacity="0.8"/><circle r="0.9" fill="#e5b34a"/></g>';
+  });
   S.tiles.forEach(function (t, k) {
     if (t.outside) return;
     var ctr = center(k), cx = ctr[0], cy = ctr[1];
     var hexPath = roundedHexPath(cx, cy, HEX - 2.5);
-    if (t.blocked) {
-      var bcls = "hex blocked" + (S.sel === k ? " sel" : "");
-      out += '<g class="' + bcls + '" data-key="' + k + '">'
-        + '<path class="face f-' + (t.blocked === "water" ? "water" : "rock") + '" d="' + hexPath + '"/>'
-        + '<g class="piece" transform="translate(' + cx + "," + cy + ')">' + (t.blocked === "water" ? waterSVG() : boulderSVG()) + "</g>"
+    if (t.blocked === "water") {
+      // Вода одним пятном: увеличенные гексы тем же цветом, что и заливка,
+      // без внутренних границ. Контур только по внешнему краю скопления,
+      // волны не на каждой клетке, чтобы вода не перетягивала взгляд.
+      var wsh = WATER_SHADES[scheme];
+      var crw = parseKey(k);
+      out += '<g class="hex blocked" data-key="' + k + '">'
+        + '<path class="face" fill="' + wsh[0] + '" stroke="' + wsh[0] + '" stroke-width="2" d="' + roundedHexPath(cx, cy, HEX - 0.6) + '"/>'
+        + ((crw[0] + crw[1]) % 2 === 0 ? '<g class="piece" transform="translate(' + cx + "," + cy + ')">' + waterSVG() + "</g>" : "")
         + "</g>";
+      neighbors(k).forEach(function (n) {
+        var nt = tile(n);
+        if (!nt || nt.blocked !== "water") edges += '<path class="edge edge-water" d="' + sharedEdgePath(k, n, HEX - 1.2) + '"/>';
+      });
+      if (neighbors(k).length < 6) edges += '<path class="edge edge-water" d="' + roundedHexPath(cx, cy, HEX - 1.2) + '"/>';
+      if (S.sel === k) edges += '<path class="edge edge-sel" d="' + roundedHexPath(cx, cy, HEX - 1.2) + '"/>';
       return;
     }
-    var cls = "hex";
-    if (selTerrSet && selTerrSet.has(k) && t.owner === "player") cls += " terr";
-    if (atkSet.has(k)) cls += " atk";
-    else if (moveSet.has(k)) {
-      var mo = t.occ;
-      if (!mo || mo.kind === "stump" || (mo.kind === "unit" && su && mo.level + su.occ.level <= 4)) cls += " reach";
+    if (t.blocked) {
+      out += '<g class="hex blocked" data-key="' + k + '">'
+        + '<path class="face f-rock" stroke="#8a8072" stroke-width="1.4" d="' + hexPath + '"/>'
+        + '<g class="piece" transform="translate(' + cx + "," + cy + ')">' + boulderSVG() + "</g>"
+        + "</g>";
+      if (S.sel === k) edges += '<path class="edge edge-sel" d="' + hexPath + '"/>';
+      return;
     }
-    if (S.sel === k) cls += " sel";
+    // Цельная территория: гексы сидят плотно, обводка совпадает с заливкой,
+    // а оттенок зависит от глубины клетки внутри территории.
+    var shades = FACTION_SHADES[t.owner][scheme];
+    var fill = shades[Math.min(depth.get(k) || 0, 2)];
+    var cls = "hex";
     if (t.occ && t.occ.kind === "unit" && t.occ.moved) cls += " dim";
     var ready = t.owner === "player" && t.occ && t.occ.kind === "unit" && !t.occ.moved && !S.busy && !S.over;
     var pieceInner = t.occ ? (ready ? '<g class="sway">' + pieceSVG(t.occ, t.owner) + "</g>" : pieceSVG(t.occ, t.owner)) : "";
     out += '<g class="' + cls + '" data-key="' + k + '">'
-      + '<path class="face f-' + t.owner + '" d="' + hexPath + '"/>'
+      + '<path class="face" fill="' + fill + '" stroke="' + fill + '" stroke-width="1.6" d="' + roundedHexPath(cx, cy, HEX - 1.4) + '"/>'
       + (t.capital && !t.occ ? '<g class="piece" transform="translate(' + cx + "," + cy + ')">' + lairSVG(t.owner) + "</g>" : "")
       + (t.capital && t.occ ? '<g class="piece" transform="translate(' + (cx - 19) + "," + (cy + 16) + ') scale(0.5)">' + lairSVG(t.owner) + "</g>" : "")
       + (t.weed ? '<g class="piece" transform="translate(' + (cx + 15) + "," + (cy - 14) + ') scale(0.72)">' + weedSVG(t.weed) + "</g>" : "")
       + (t.occ ? '<g class="piece' + (S.lastPlaced === k ? " pop" : "") + '" transform="translate(' + cx + "," + cy + ')">' + pieceInner + "</g>" : "")
       + "</g>";
+    // Внутри территории только едва заметная подсказка клеток, по внешнему
+    // краю выбранной территории золотой периметр вместо сетки по каждому гексу.
+    neighbors(k).forEach(function (n) {
+      var nt = tile(n);
+      if (nt && !nt.outside && !nt.blocked && nt.terr === t.terr) {
+        if (n > k) edges += '<path class="edge" stroke="rgba(255,255,255,0.20)" stroke-width="1" d="' + sharedEdgePath(k, n, HEX - 1.4) + '"/>';
+      } else if (selTerrSet && selTerrSet.has(k) && t.owner === "player") {
+        edges += '<path class="edge edge-perim" d="' + sharedEdgePath(k, n, HEX - 1.4) + '"/>';
+      }
+    });
+    if (atkSet.has(k)) edges += '<path class="edge edge-atk" d="' + roundedHexPath(cx, cy, HEX - 1.4) + '"/>';
+    else if (moveSet.has(k)) {
+      var mo = t.occ;
+      if (!mo || mo.kind === "stump" || (mo.kind === "unit" && su && mo.level + su.occ.level <= 4))
+        edges += '<path class="edge edge-reach" d="' + roundedHexPath(cx, cy, HEX - 1.4) + '"/>';
+    }
+    if (S.sel === k) edges += '<path class="edge edge-sel" d="' + roundedHexPath(cx, cy, HEX - 1.4) + '"/>';
   });
+  out += edges;
   svg.innerHTML = out;
   S.lastPlaced = null;
 }
@@ -137,6 +257,7 @@ function renderStats() {
 }
 
 function renderFactions() {
+  document.getElementById("orderLine").textContent = "Порядок ходов в этом раунде: " + orderText() + ".";
   var ul = document.getElementById("factionList");
   ul.innerHTML = FACTIONS.map(function (f) {
     var n = tilesOf(f.id).length;
@@ -180,7 +301,7 @@ function renderHint() {
   var h = document.getElementById("hintText");
   var txt;
   if (S.over) txt = "Игра окончена. Сгенерируйте новый сад, чтобы сыграть ещё.";
-  else if (S.busy) txt = "Ход вредителей: гусеницы, птицы, еноты и слизни думают…";
+  else if (S.busy) txt = "Ход вредителей по случайному порядку этого раунда: " + orderText() + ".";
   else if (S.buy === "unit") txt = "Выберите клетку выбранной территории для садовника. Можно на сорняк (сразу выполет), на пенька (уберёт) или на своего садовника (слияние).";
   else if (S.buy === "scarecrow") txt = "Выберите пустую клетку выбранной территории без сорняка для пугала.";
   else if (S.selUnit) txt = "Юнит выбран. Зелёная обводка: куда можно внутри территории, красная: кого можно атаковать. Простое перемещение по своей территории ход не тратит. Качающиеся и подсвеченные юниты ещё не ходили.";

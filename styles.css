@@ -17,11 +17,11 @@
         --hex-stroke: #fffdf2;
         --f-player: #a9cf7d;
         --f-gus: #eec96e;
-        --f-bird: #a9c8e2;
+        --f-bird: #9fb4dd;
         --f-rak: #c9b294;
         --f-slug: #cdb1d8;
-        --water: #8fc3d9;
-        --water-deep: #5b96b3;
+        --water: #749fb2;
+        --water-deep: #557d92;
         --rock: #b5ab9c;
         --rock-deep: #8a8072;
       }
@@ -45,11 +45,11 @@
           --hex-stroke: #232d18;
           --f-player: #5d8a38;
           --f-gus: #9a7c2e;
-          --f-bird: #4d6d8c;
+          --f-bird: #5f7ca6;
           --f-rak: #77644c;
           --f-slug: #6f5580;
-          --water: #3d6d84;
-          --water-deep: #5b96b3;
+          --water: #42687c;
+          --water-deep: #5d8699;
           --rock: #6e675c;
           --rock-deep: #a39a8a;
         }
@@ -95,18 +95,20 @@
       }
       #board { width: 100%; height: auto; display: block; touch-action: manipulation; }
       .hex { cursor: pointer; }
-      .hex .face { stroke: var(--hex-stroke); stroke-width: 2.4; stroke-linejoin: round; transition: filter .12s ease; }
-      .f-player { fill: var(--f-player); } .f-gus { fill: var(--f-gus); } .f-bird { fill: var(--f-bird); }
-      .f-rak { fill: var(--f-rak); } .f-slug { fill: var(--f-slug); }
-      .f-water { fill: var(--water); } .f-rock { fill: var(--rock); }
+      .hex .face { stroke-linejoin: round; transition: filter .12s ease; }
+      .f-rock { fill: var(--rock); }
       .hex.blocked { cursor: default; }
       .hex:hover .face { filter: brightness(1.07); }
       .hex.blocked:hover .face { filter: none; }
-      .hex.terr .face { stroke: var(--gold); stroke-width: 3; }
-      .hex.sel .face { stroke: var(--terra); stroke-width: 4.2; }
-      .hex.reach .face { stroke: var(--green-deep); stroke-width: 3.6; }
-      .hex.atk .face { stroke: var(--danger); stroke-width: 3.6; }
       .hex.dim { opacity: .55; }
+      /* Контуры поверх поля: периметр территории, выбранная клетка, цели. */
+      .edge { pointer-events: none; stroke-linecap: round; fill: none; }
+      .edge-perim { stroke: var(--gold); stroke-width: 3; opacity: .9; }
+      .edge-sel { stroke: var(--terra); stroke-width: 4.2; }
+      .edge-reach { stroke: var(--green-deep); stroke-width: 3.4; opacity: .85; }
+      .edge-atk { stroke: var(--danger); stroke-width: 3.6; }
+      .edge-water { stroke: var(--water-deep); stroke-width: 2.6; opacity: .8; }
+      .lawn-decor { pointer-events: none; }
       .piece { pointer-events: none; }
       .piece.pop { animation: pop .28s ease; transform-origin: center; transform-box: fill-box; }
       @keyframes pop { 0% { transform: scale(.4); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
@@ -237,4 +239,3 @@
         color: #fff; font-weight: 900; font-size: 1.05rem; box-shadow: 0 5px 0 var(--terra-deep);
       }
       .overlay .again:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--terra-deep); }
-    
