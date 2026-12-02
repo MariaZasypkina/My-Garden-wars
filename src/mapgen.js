@@ -126,17 +126,19 @@ function newGame(diffName) {
   computeTerrs();
   S.terrs.forEach(function (terr) {
     if (terr.orphan) return;
-    terr.money = START_MONEY;
-    if (terr.capital && !tile(terr.capital).occ)
-      tile(terr.capital).occ = { kind: "unit", level: 1, moved: false };
+    // Казна зависит от размера именно этой территории: 5 монет за клетку.
+    // У самой маленькой территории (2 клетки) выходит 10 монет, как раз на
+    // одного садовника, у территории из 3 клеток 15, из 4 клеток 20 и т.д.
+    terr.money = START_PER_CELL * terr.hexes.length;
   });
+  // Юнитов в начале не выдают никому: садовники и вредители только покупаются.
   // Начальные сорняки: примерно 1/16 игровых клеток, как деревья в Slay.
   var all = Array.from(tiles.keys()).filter(function (k) { var t = tiles.get(k); return !t.outside && !t.blocked; });
   shuffle(all);
   var weedCount = Math.round(all.length / 16);
   for (var i = 0; i < all.length && weedCount > 0; i++) {
     var wt = tiles.get(all[i]);
-    if (wt.occ || wt.weed) continue;
+    if (wt.occ || wt.weed || wt.capital) continue;
     wt.weed = isEdge(all[i]) && Math.random() < 0.5 ? "oduv" : "pyrei";
     weedCount--;
   }
@@ -154,7 +156,7 @@ function newGame(diffName) {
   checkEnd();
 
   logMsg("Порядок ходов: " + orderText() + ". Он выбран случайно один раз и останется таким всю игру.", "good");
-  logMsg("Сад поделён между вами и четырьмя вредителями. У каждой территории своя казна: 10 монет. Лужи и валуны непроходимы, их нельзя захватить. Удачи!", "good");
+  logMsg("Сад поделён между вами и четырьмя вредителями. Казна территории зависит от её размера: 5 монет за клетку, у самой маленькой из двух клеток 10 монет, как раз на одного садовника. Садовников в начале не выдают, их покупают. Лужи и валуны непроходимы, их нельзя захватить. Удачи!", "good");
   pushUndo();
   renderAll();
 }

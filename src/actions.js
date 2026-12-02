@@ -84,7 +84,11 @@ function doUnitAction(fromKey, toKey) {
   }
   var terr = terrOf(fromKey);
   if (to.owner === "player" && terrOf(toKey) === terr) {
-    // Внутри своей территории
+    // Внутри своей территории. На клетке столицы никто не стоит.
+    if (to.capital) {
+      logMsg("Это клетка логова: на столице никто не стоит, сюда ходить нельзя.", "bad");
+      renderAll(); return;
+    }
     if (!to.occ) {
       pushUndo();
       to.occ = unit; from.occ = null;
@@ -142,6 +146,7 @@ function placeBought(k) {
   if (!terr || terrOf(k) !== terr) { logMsg("Ставить можно только на клетки выбранной территории.", "bad"); renderAll(); return; }
   if (S.buy === "unit") {
     if (terr.money < UNIT_COST) { logMsg("В казне этой территории не хватает монет.", "bad"); renderAll(); return; }
+    if (t.capital) { logMsg("На клетке логово: на столице никто не стоит, садовника сюда не поставить.", "bad"); renderAll(); return; }
     if (!t.occ) {
       pushUndo();
       terr.money -= UNIT_COST;

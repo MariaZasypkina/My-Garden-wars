@@ -88,7 +88,7 @@ test("константы экономики", () => {
   eq(JSON.stringify(ctx.WAGES), JSON.stringify([0, 2, 6, 18, 54]), "WAGES");
   eq(ctx.UNIT_COST, 10, "UNIT_COST");
   eq(ctx.SCARECROW_COST, 15, "SCARECROW_COST");
-  eq(ctx.START_MONEY, 10, "START_MONEY");
+  eq(ctx.START_PER_CELL, 5, "START_PER_CELL");
   eq(ctx.FACTIONS.length, 5, "фракций");
 });
 
@@ -121,13 +121,14 @@ test("генерация сада: деление, казна, связност�
     });
   }
   eq(seen.size, playable, "игровые клетки одним связным участком");
-  // стартовая казна: у игрока ещё не было хода, поэтому его территории
-  // по-прежнему при стартовых 10. Вредители, которым выпало ходить раньше
-  // игрока в первом раунде, свой первый ход уже сделали: их казна
-  // изменилась на доход минус жалованье, но не ушла в минус.
+  // стартовая казна: 5 монет за клетку. У игрока ещё не было хода, но
+  // вредители, которым выпало ходить раньше игрока в первом раунде, свой
+  // первый ход уже сделали и могли отнять у игрока клетку: тогда остаток
+  // территории сохраняет всю свою казну, поэтому денег может быть больше
+  // 5 монет за клетку, но не меньше. Казна не уходит в минус.
   st.terrs.forEach((terr) => {
     if (terr.orphan) return;
-    if (terr.owner === "player") eq(terr.money, 10, "стартовая казна территории игрока");
+    if (terr.owner === "player") ok(terr.money >= 5 * terr.hexes.length, "стартовая казна территории игрока не меньше 5 монет за клетку: " + terr.money + " при " + terr.hexes.length + " клетках");
     ok(terr.money >= 0, "казна не отрицательна");
   });
   // отрисовка: SVG поля собрана
@@ -138,7 +139,7 @@ test("генерация сада: деление, казна, связност�
 test("купленный юнит сразу выбран и может ходить", () => {
   freshGame(777);
   const terr = playerTerr();
-  const hex = terr.hexes.find((h) => { const t = tile(h); return !t.occ && !t.weed; });
+  const hex = terr.hexes.find((h) => { const t = tile(h); return !t.occ && !t.weed && !t.capital; });
   ok(hex, "есть пустая клетка в территории");
   const moneyBefore = terr.money;
   S().sel = terr.capital;
@@ -154,7 +155,7 @@ test("купленный юнит сразу выбран и может ходи
 test("слияние сохраняет ход, если оба не ходили", () => {
   freshGame(777);
   const terr = playerTerr();
-  const free = () => terr.hexes.filter((h) => { const t = tile(h); return !t.occ && !t.weed; });
+  const free = () => terr.hexes.filter((h) => { const t = tile(h); return !t.occ && !t.weed && !t.capital; });
   ok(free().length >= 2, "нужны две пустые клетки");
   const [a, b] = free();
   tile(a).occ = { kind: "unit", level: 1, moved: false };
@@ -178,7 +179,7 @@ test("слияние сохраняет ход, если оба не ходил�
 test("очистка сорняка тратит ход", () => {
   freshGame(777);
   const terr = playerTerr();
-  const free = terr.hexes.filter((h) => { const t = tile(h); return !t.occ && !t.weed; });
+  const free = terr.hexes.filter((h) => { const t = tile(h); return !t.occ && !t.weed && !t.capital; });
   ok(free.length >= 2, "нужны две пустые клетки");
   const [weedHex, unitHex] = free;
   tile(weedHex).weed = "pyrei";

@@ -44,16 +44,17 @@ function computeTerrs() {
     targets.forEach(function (t) { t.c.money += t.share; });
   });
   comps.forEach(function (c) { if (c.orphan) c.money = 0; });
-  // Логова: сохранить старое, если оно внутри и свободно от пугала,
-  // иначе самый "внутренний" гекс территории.
+  // Логова: сохранить старое, если оно внутри, иначе самый "внутренний"
+  // гекс территории. На клетке столицы никто не стоит и сорняки не растут,
+  // поэтому столицей может быть только пустая клетка без сорняка.
   comps.forEach(function (c) {
     S.tiles.forEach(function (t) { /* сброс ниже по факту назначения */ });
     if (c.orphan) return;
+    function capitalFree(h) { var t = tile(h); return !!t && !t.occ && !t.weed; }
     // При объединении территорий захватом столицей остаётся столица той
     // территории, откуда пришёл юнит, соединивший территории.
-    if (capitalPref && capitalPref.owner === c.owner && c.set.has(capitalPref.capital)) {
-      var prefTile = tile(capitalPref.capital);
-      if (prefTile && !(prefTile.occ && prefTile.occ.kind === "scarecrow")) { c.capital = capitalPref.capital; return; }
+    if (capitalPref && capitalPref.owner === c.owner && c.set.has(capitalPref.capital) && capitalFree(capitalPref.capital)) {
+      c.capital = capitalPref.capital; return;
     }
     var bestOld = null, bestOv = 0;
     old.forEach(function (ot) {
@@ -61,23 +62,38 @@ function computeTerrs() {
       var ov = 0; ot.hexes.forEach(function (h) { if (c.set.has(h)) ov++; });
       if (ov > bestOv) { bestOv = ov; bestOld = ot; }
     });
-    if (bestOld && !(tile(bestOld.capital).occ && tile(bestOld.capital).occ.kind === "scarecrow")) {
+    if (bestOld && capitalFree(bestOld.capital)) {
       c.capital = bestOld.capital; return;
     }
     var cx = 0, cy = 0;
     c.hexes.forEach(function (h) { var p = parseKey(h); cx += p[0]; cy += p[1]; });
     cx /= c.hexes.length; cy /= c.hexes.length;
+    // Сначала пустые клетки без сорняка; если таких нет, пустые с сорняком
+    // (сорняк на новой столице сразу убирается ниже); дальше клетки с
+    // пеньком (на пеньке никто не стоит); занятые юнитом клетки только в
+    // последнюю очередь, если свободной клетки не нашлось вовсе. Как только
+    // в такой территории освободится клетка, столица при следующем же
+    // пересчёте территорий переедет на неё.
+    var tiers = [
+      c.hexes.filter(function (h) { var t = tile(h); return !t.occ && !t.weed; }),
+      c.hexes.filter(function (h) { return !tile(h).occ; }),
+      c.hexes.filter(function (h) { var o = tile(h).occ; return o && o.kind === "stump"; }),
+      c.hexes.slice()
+    ];
     var best = null, bestScore = -1e9;
-    c.hexes.forEach(function (h) {
-      var t = tile(h);
-      if (t.occ && t.occ.kind === "scarecrow") return;
-      var inside = 0;
-      neighbors(h).forEach(function (n) { if (c.set.has(n)) inside++; });
-      var p = parseKey(h);
-      var score = inside * 100 - Math.hypot(p[0] - cx, p[1] - cy);
-      if (score > bestScore) { bestScore = score; best = h; }
-    });
+    for (var ti = 0; ti < tiers.length && !best; ti++) {
+      tiers[ti].forEach(function (h) {
+        var inside = 0;
+        neighbors(h).forEach(function (n) { if (c.set.has(n)) inside++; });
+        var p = parseKey(h);
+        var score = inside * 100 - Math.hypot(p[0] - cx, p[1] - cy);
+        if (score > bestScore) { bestScore = score; best = h; }
+      });
+    }
     c.capital = best || c.hexes[0];
+    // На столице сорняки не растут: если столицей стала клетка с сорняком,
+    // сорняк на ней убирается.
+    if (c.capital && tile(c.capital).weed) tile(c.capital).weed = null;
   });
   S.tiles.forEach(function (t) { t.capital = false; t.terr = -1; });
   comps.forEach(function (c, i) {

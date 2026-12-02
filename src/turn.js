@@ -6,8 +6,9 @@
 function startTurn(owner) {
   var isPlayer = owner === "player";
   // 1) Пеньки на клетках этой стороны становятся сорняками.
+  // На столице сорняки не растут, поэтому пенёк на ней сорняком не становится.
   S.tiles.forEach(function (t, k) {
-    if (t.owner === owner && t.occ && t.occ.kind === "stump") {
+    if (t.owner === owner && t.occ && t.occ.kind === "stump" && !t.capital) {
       t.occ = null;
       t.weed = isEdge(k) && neighbors(k).some(function (n) { return tile(n).weed === "oduv"; }) ? "oduv" : "pyrei";
     }
@@ -16,7 +17,7 @@ function startTurn(owner) {
   terrsOf(owner).forEach(function (terr) {
     terr.hexes.forEach(function (h) {
       var t = tile(h);
-      if (t.occ || t.weed) return;
+      if (t.occ || t.weed || t.capital) return;
       var pyrei = 0, oduv = 0;
       neighbors(h).forEach(function (n) {
         var w = tile(n).weed;

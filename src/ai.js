@@ -49,7 +49,7 @@ function aiTerrAction(terr, diff, repositioned) {
     var weedHex = null, borderHex = null, anyHex = null;
     terr.hexes.forEach(function (h) {
       var t = tile(h);
-      if (t.occ) return;
+      if (t.occ || t.capital) return;
       if (t.weed && !weedHex) weedHex = h;
       if (!anyHex) anyHex = h;
       if (!borderHex && neighbors(h).some(function (n) { return isForeignPlayable(n, fid); })) borderHex = h;
@@ -121,7 +121,7 @@ function aiTerrAction(terr, diff, repositioned) {
     var dest = null;
     terr.hexes.forEach(function (h) {
       var t = tile(h);
-      if (dest || t.occ || t.weed) return;
+      if (dest || t.occ || t.weed || t.capital) return;
       if (neighbors(h).some(function (n) { return isForeignPlayable(n, fid); })) dest = h;
     });
     if (dest) {

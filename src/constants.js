@@ -4,7 +4,7 @@
 var COLS = 9, ROWS = 10, HEX = 34;
 var WAGES = [0, 2, 6, 18, 54];           // жалованье по силе юнита
 var UNIT_COST = 10, SCARECROW_COST = 15; // цены по Slay
-var START_MONEY = 10;                    // стартовая казна территории
+var START_PER_CELL = 5;                  // стартовые монеты за каждую клетку территории: 2 клетки = 10, 3 = 15, 4 = 20 и т.д.
 
 var FACTIONS = [
   { id: "player", plural: "Садовники", lair: "Домик",
