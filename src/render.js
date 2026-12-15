@@ -231,52 +231,52 @@ function renderBoard() {
   S.lastPlaced = null;
 }
 
-function ownerName(o) { return o === "player" ? "Ваша" : faction(o).plural; }
+function ownerName(o) { return o === "player" ? "Yours" : faction(o).plural; }
 function occName(t) {
   var o = t.occ;
-  if (!o) return "Пусто";
-  if (o.kind === "unit") return faction(t.owner).units[o.level] + " (сила " + o.level + ", жалованье " + WAGES[o.level] + (o.moved ? ", уже ходил" : "") + ")";
-  if (o.kind === "scarecrow") return "Пугало (защита 2)";
-  if (o.kind === "stump") return "Пенёк (защита 1, к следующему ходу станет сорняком)";
+  if (!o) return "Empty";
+  if (o.kind === "unit") return faction(t.owner).units[o.level] + " (strength " + o.level + ", wages " + WAGES[o.level] + (o.moved ? ", already moved" : "") + ")";
+  if (o.kind === "scarecrow") return "Scarecrow (defense 2)";
+  if (o.kind === "stump") return "Stump (defense 1; becomes a weed next turn)";
   return "";
 }
 
 function renderInfo() {
   var box = document.getElementById("tileInfo");
   if (!S.sel || !tile(S.sel)) {
-    box.innerHTML = '<span class="empty">Нажмите на клетку поля, чтобы посмотреть, что на ней. Казна видна только у ваших территорий.</span>';
+    box.innerHTML = '<span class="empty">Tap a hex on the board to see what is on it. Only the gold of your own territories is visible.</span>';
     return;
   }
   var k = S.sel, t = tile(k);
   if (!t || t.outside) {
-    box.innerHTML = '<span class="empty">Нажмите на клетку поля, чтобы посмотреть, что на ней. Казна видна только у ваших территорий.</span>';
+    box.innerHTML = '<span class="empty">Tap a hex on the board to see what is on it. Only the gold of your own territories is visible.</span>';
     return;
   }
   if (t.blocked) {
     box.innerHTML = t.blocked === "water"
-      ? '<div class="row"><span>Клетка</span><b>Лужа</b></div><div class="row"><span>Правило</span><b>непроходима: её нельзя захватить, занять или пройти сквозь неё</b></div>'
-      : '<div class="row"><span>Клетка</span><b>Валун</b></div><div class="row"><span>Правило</span><b>непроходим: его нельзя захватить, занять или пройти сквозь него</b></div>';
+      ? '<div class="row"><span>Tile</span><b>Puddle</b></div><div class="row"><span>Rule</span><b>impassable: it cannot be captured, occupied or passed through</b></div>'
+      : '<div class="row"><span>Tile</span><b>Boulder</b></div><div class="row"><span>Rule</span><b>impassable: it cannot be captured, occupied or passed through</b></div>';
     return;
   }
   var terr = terrOf(k);
-  var rows = '<div class="row"><span>Чья клетка</span><b>' + ownerName(t.owner) + "</b></div>"
-    + '<div class="row"><span>Что на ней</span><b>' + occName(t) + "</b></div>";
-  if (t.weed) rows += '<div class="row"><span>Сорняк</span><b>' + WEED_NAMES[t.weed] + " (дохода нет)</b></div>";
-  if (t.capital) rows += '<div class="row"><span>Логово</span><b>' + faction(t.owner).lair + " (защита 1)</b></div>";
-  rows += '<div class="row"><span>Защита клетки</span><b>' + defense(k) + "</b></div>";
+  var rows = '<div class="row"><span>Owner</span><b>' + ownerName(t.owner) + "</b></div>"
+    + '<div class="row"><span>On it</span><b>' + occName(t) + "</b></div>";
+  if (t.weed) rows += '<div class="row"><span>Weed</span><b>' + WEED_NAMES[t.weed] + " (no income)</b></div>";
+  if (t.capital) rows += '<div class="row"><span>Lair</span><b>' + faction(t.owner).lair + " (defense 1)</b></div>";
+  rows += '<div class="row"><span>Hex defense</span><b>' + defense(k) + "</b></div>";
   if (terr.orphan) {
-    rows += '<div class="row"><span>Территория</span><b>одиночная клетка, казны нет</b></div>';
+    rows += '<div class="row"><span>Territory</span><b>single hex, no treasury</b></div>';
   } else {
-    rows += '<div class="row"><span>Территория</span><b>' + terr.hexes.length + " клеток</b></div>";
+    rows += '<div class="row"><span>Territory</span><b>' + terr.hexes.length + " hexes</b></div>";
     if (terr.owner === "player") {
       var inc = terrIncome(terr), wag = terrWages(terr);
-      rows += '<div class="row"><span>Казна территории</span><b>' + terr.money + " монет</b></div>"
-        + '<div class="row"><span>Доход / жалованье</span><b>+' + inc + " / −" + wag + "</b></div>";
+      rows += '<div class="row"><span>Territory gold</span><b>' + terr.money + " coins</b></div>"
+        + '<div class="row"><span>Income / wages</span><b>+' + inc + " / −" + wag + "</b></div>";
       if (terr.money + inc < wag)
-        rows += '<div class="row"><span>Прогноз</span><b class="neg">банкротство в начале хода: погибнут все юниты</b></div>';
+        rows += '<div class="row"><span>Forecast</span><b class="neg">bankruptcy at the start of the turn: all units die</b></div>';
     } else {
       // Сколько денег у вредителей, игрок не знает: ни казны, ни дохода.
-      rows += '<div class="row"><span>Казна территории</span><b>неизвестна</b></div>';
+      rows += '<div class="row"><span>Territory gold</span><b>unknown</b></div>';
     }
   }
   box.innerHTML = rows;
@@ -284,42 +284,42 @@ function renderInfo() {
 
 function renderStats() {
   document.getElementById("stTurn").textContent = S.turn;
-  var money = 0;
-  terrsOf("player").forEach(function (t) { money += t.money; });
-  document.getElementById("stCoins").textContent = money;
-  document.getElementById("stMine").innerHTML = tilesOf("player").length + " <small>клеток</small>";
-  var alive = 0, foeHexes = 0;
-  FACTIONS.forEach(function (f) {
-    if (f.id === "player") return;
-    var n = tilesOf(f.id).length;
-    if (n > 0) { alive++; foeHexes += n; }
-  });
-  document.getElementById("stFoes").innerHTML = alive + " <small>фракции, " + foeHexes + " клеток</small>";
+  // Сверху золото именно текущей (выбранной) территории, а не сумма по всем:
+  // у каждой территории своя казна, и тратится только она.
+  var goldEl = document.getElementById("stGold");
+  var subEl = document.getElementById("stGoldSub");
+  var terr = selectedTerr();
+  if (terr && !terr.orphan) {
+    goldEl.textContent = terr.money;
+    subEl.textContent = "+" + terrIncome(terr) + " / −" + terrWages(terr) + " per turn";
+  } else if (terr) {
+    goldEl.textContent = "–";
+    subEl.textContent = "single hex: no treasury";
+  } else {
+    goldEl.textContent = "–";
+    var t = S.sel ? tile(S.sel) : null;
+    subEl.textContent = t && t.owner && t.owner !== "player" ? "enemy gold is hidden" : "tap your territory";
+  }
 }
 
 function renderFactions() {
-  document.getElementById("orderLine").textContent = "Порядок ходов на всю игру: " + orderText() + ".";
-  // Диаграмма вместо таблицы: участники по убыванию числа клеток,
-  // длина полосы пропорциональна числу клеток лидера. Денег вредителей
-  // здесь нет и быть не должно: их казна игроку не видна.
-  var rows = FACTIONS.map(function (f) {
-    return {
-      f: f,
-      n: tilesOf(f.id).length,
-      terrs: terrsOf(f.id).filter(function (t) { return !t.orphan; }).length
-    };
-  });
-  rows.sort(function (a, b) { return b.n - a.n; });
-  var max = 1;
-  rows.forEach(function (r) { if (r.n > max) max = r.n; });
-  document.getElementById("factionList").innerHTML = rows.map(function (r) {
-    var pct = Math.round(r.n / max * 100);
-    return '<div class="fbar' + (r.n === 0 ? " out" : "") + '"><span class="dot" style="background:var(--f-' + r.f.id + ')"></span>'
-      + '<span class="fname">' + (r.f.id === "player" ? "Вы: садовники" : r.f.plural) + "</span>"
-      + '<span class="ftrack"><span class="ffill" style="width:' + pct + '%;background:var(--f-' + r.f.id + ')"></span></span>'
-      + '<span class="fnum">' + (r.n === 0 ? "выгнаны" : r.n) + "</span>"
-      + (r.n > 0 ? '<span class="fterr">терр. ' + r.terrs + "</span>" : "")
-      + "</div>";
+  document.getElementById("orderLine").textContent = "Turn order for the whole game: " + orderText() + ".";
+  // Участники одной общей полосой в порядке ходов: ширина отрезка это доля
+  // клеток стороны от всех занятых клеток, соотношение видно по объёму,
+  // без чисел. Денег вредителей здесь нет: их казна игроку не видна.
+  var order = S.order || FACTIONS.map(function (f) { return f.id; });
+  var total = 0;
+  FACTIONS.forEach(function (f) { total += tilesOf(f.id).length; });
+  if (!total) total = 1;
+  document.getElementById("pbar").innerHTML = order.map(function (id) {
+    var n = tilesOf(id).length;
+    if (!n) return "";
+    return '<span class="pseg" style="width:' + (n / total * 100).toFixed(2) + '%;background:var(--f-' + id + ')"></span>';
+  }).join("");
+  document.getElementById("plegend").innerHTML = order.map(function (id) {
+    var n = tilesOf(id).length;
+    return '<span class="pitem' + (n === 0 ? " out" : "") + '"><span class="dot" style="background:var(--f-' + id + ')"></span>'
+      + (id === "player" ? "You" : faction(id).plural) + "</span>";
   }).join("");
 }
 
@@ -328,13 +328,13 @@ function renderShop() {
   var canUnit = terr && !terr.orphan && terr.money >= UNIT_COST && !S.over;
   var canScare = terr && !terr.orphan && terr.money >= SCARECROW_COST && !S.over;
   var html = '<button class="item" data-buy="unit" ' + (canUnit ? "" : "disabled") + ">"
-    + '<span class="nm"><svg width="26" height="26" viewBox="-16 -18 32 36">' + gardenerSVG(1) + '</svg>Садовник</span>'
-    + '<span class="ds">Сила 1, жалованье 2/ход. Сильные получаются только слиянием.</span>'
-    + '<span class="pr">10 монет</span></button>'
+    + '<span class="nm"><svg width="26" height="26" viewBox="-16 -18 32 36">' + gardenerSVG(1) + '</svg>Gardener</span>'
+    + '<span class="ds">Strength 1, wages 2/turn. Stronger ones come only from merging.</span>'
+    + '<span class="pr">10 coins</span></button>'
     + '<button class="item" data-buy="scarecrow" ' + (canScare ? "" : "disabled") + ">"
-    + '<span class="nm"><svg width="26" height="26" viewBox="-16 -18 32 36">' + scarecrowSVG() + '</svg>Пугало</span>'
-    + '<span class="ds">Защита 2 этой клетке и соседним своим. Жалованья нет, не двигается.</span>'
-    + '<span class="pr">15 монет</span></button>';
+    + '<span class="nm"><svg width="26" height="26" viewBox="-16 -18 32 36">' + scarecrowSVG() + '</svg>Scarecrow</span>'
+    + '<span class="ds">Defense 2 for its hex and friendly neighbors. No wages, never moves.</span>'
+    + '<span class="pr">15 coins</span></button>';
   document.getElementById("shopBuy").innerHTML = html;
   document.querySelectorAll("[data-buy]").forEach(function (b) {
     if (S.buy === b.getAttribute("data-buy")) b.classList.add("active");
@@ -355,18 +355,18 @@ function logMsg(text, cls) { S.log.unshift({ text: text, cls: cls || "" }); }
 function renderHint() {
   var h = document.getElementById("hintText");
   var txt;
-  if (S.over) txt = "Игра окончена. Сгенерируйте новый сад, чтобы сыграть ещё.";
-  else if (S.busy) txt = "Идёт ход вредителей. Порядок ходов: " + orderText() + ".";
-  else if (S.buy === "unit") txt = "Выберите клетку выбранной территории для садовника. Можно на сорняк (сразу выполет), на пенька (уберёт) или на своего садовника (слияние).";
-  else if (S.buy === "scarecrow") txt = "Выберите пустую клетку выбранной территории без сорняка для пугала.";
-  else if (S.selUnit) txt = "Юнит выбран. Зелёная обводка: куда можно внутри территории, красная: кого можно атаковать. Простое перемещение по своей территории ход не тратит. Качающиеся и подсвеченные юниты ещё не ходили.";
+  if (S.over) txt = "The game is over. Start a new garden to play again.";
+  else if (S.busy) txt = "The pests are moving. Turn order: " + orderText() + ".";
+  else if (S.buy === "unit") txt = "Pick a hex of the selected territory for the gardener: on a weed (clears it at once), on a stump (clears it), or on your own gardener (merge).";
+  else if (S.buy === "scarecrow") txt = "Pick an empty hex of the selected territory, with no weed, for the scarecrow.";
+  else if (S.selUnit) txt = "Unit selected. Green outline: where it can go inside its territory; red: what it can attack. Moving inside its own territory does not spend its turn. Swaying, glowing units have not moved yet.";
   else {
     var terr = selectedTerr();
     if (terr && !terr.orphan && terr.money + terrIncome(terr) < terrWages(terr))
-      txt = "Осторожно: выбранной территории не хватит на жалованье в начале следующего хода, и все её юниты погибнут. Срочно захватывайте клетки или не плодите дорогих юнитов.";
+      txt = "Careful: the selected territory cannot cover wages at the start of next turn, and all its units will die. Capture more hexes, or stop fielding expensive units.";
     else if (terr && !terr.orphan)
-      txt = "Территория выбрана, в её казне " + terr.money + " монет. Выберите юнита на поле или купите садовника и пугало за деньги этой территории.";
-    else txt = "Нажмите на свою клетку, чтобы выбрать территорию, или на своего садовника, чтобы ходить им.";
+      txt = "Territory selected, with " + terr.money + " coins in its treasury. Pick a unit on the board, or buy a gardener or a scarecrow with this territory's gold.";
+    else txt = "Tap one of your hexes to select a territory, or tap your gardener to move it.";
   }
   h.textContent = txt;
 }

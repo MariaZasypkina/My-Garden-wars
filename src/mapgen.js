@@ -155,8 +155,8 @@ function newGame(diffName) {
   });
   checkEnd();
 
-  logMsg("Порядок ходов: " + orderText() + ". Он выбран случайно один раз и останется таким всю игру.", "good");
-  logMsg("Сад поделён между вами и четырьмя вредителями. Казна территории зависит от её размера: 5 монет за клетку, у самой маленькой из двух клеток 10 монет, как раз на одного садовника. Садовников в начале не выдают, их покупают. Лужи и валуны непроходимы, их нельзя захватить. Удачи!", "good");
+  logMsg("Turn order: " + orderText() + ". It was drawn at random once and stays the same all game.", "good");
+  logMsg("The garden is split between you and four pests. A territory's gold depends on its size: 5 coins per hex, so the smallest two-hex territory starts with 10, just enough for one gardener. No gardeners are handed out at the start; they are bought. Puddles and boulders are impassable and cannot be captured. Good luck!", "good");
   pushUndo();
   renderAll();
 }

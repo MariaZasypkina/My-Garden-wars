@@ -29,7 +29,7 @@ function disarmNewGame() {
   if (newArmTimer) { clearTimeout(newArmTimer); newArmTimer = null; }
   if (btn.classList.contains("armed")) {
     btn.classList.remove("armed");
-    btn.textContent = btn.getAttribute("data-label") || "Сгенерировать сад";
+    btn.textContent = btn.getAttribute("data-label") || "New garden";
   }
 }
 document.getElementById("btnNew").addEventListener("click", function () {
@@ -41,7 +41,7 @@ document.getElementById("btnNew").addEventListener("click", function () {
   if (inProgress && !btn.classList.contains("armed")) {
     btn.setAttribute("data-label", btn.textContent);
     btn.classList.add("armed");
-    btn.textContent = "Игра не окончена. Нажмите ещё раз, чтобы сбросить её и создать новый сад";
+    btn.textContent = "Game in progress. Tap again to discard it and start a new garden";
     newArmTimer = setTimeout(disarmNewGame, 5000);
     return;
   }
@@ -55,8 +55,20 @@ document.getElementById("btnAgain").addEventListener("click", function () {
   var on = document.querySelector("#diffSeg button.on");
   newGame(on ? on.getAttribute("data-diff") : "normal");
 });
+document.getElementById("btnInfo").addEventListener("click", function () {
+  document.getElementById("infoSheet").classList.add("show");
+});
+document.getElementById("btnInfoClose").addEventListener("click", function () {
+  document.getElementById("infoSheet").classList.remove("show");
+});
+document.getElementById("infoSheet").addEventListener("click", function (e) {
+  if (e.target === this) this.classList.remove("show");
+});
 document.addEventListener("keydown", function (e) {
-  if (e.key === "Escape") { S.buy = null; S.selUnit = null; renderAll(); }
+  if (e.key === "Escape") {
+    document.getElementById("infoSheet").classList.remove("show");
+    S.buy = null; S.selUnit = null; renderAll();
+  }
 });
 
 /* Защита от случайного обновления страницы жестом «потянуть вниз».
@@ -72,7 +84,7 @@ document.addEventListener("touchstart", function (e) {
 }, { passive: true });
 document.addEventListener("touchmove", function (e) {
   if (pullStartY === null || e.touches.length !== 1) return;
-  if (e.target && e.target.closest && e.target.closest(".log")) return; // у журнала своя прокрутка
+  if (e.target && e.target.closest && e.target.closest(".sheet-box")) return; // у панели с журналом и правилами своя прокрутка
   var dy = e.touches[0].clientY - pullStartY;
   if (window.scrollY <= 0 && dy > 0) e.preventDefault();
 }, { passive: false });

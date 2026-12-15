@@ -35,7 +35,7 @@ function startTurn(owner) {
       var h = terr.hexes[0], t = tile(h);
       if (t.occ && t.occ.kind === "unit") {
         t.occ = { kind: "stump" };
-        if (isPlayer) logMsg("Отрезанный садовник без территории погиб: жалованье платить некому и нечем. Остался пенёк.", "bad");
+        if (isPlayer) logMsg("A cut-off gardener with no territory died: there is no one and nothing to pay wages from. A stump remains.", "bad");
       }
       return;
     }
@@ -51,12 +51,12 @@ function startTurn(owner) {
         if (ht.occ && ht.occ.kind === "unit") { ht.occ = { kind: "stump" }; dead++; }
       });
       terr.money = 0;
-      logMsg((isPlayer ? "Банкротство вашей территории" : "Банкротство территории: " + faction(owner).plural.toLowerCase()) +
-        ". Не хватило монет на жалованье, погибло юнитов: " + dead + ".", "bad");
+      logMsg((isPlayer ? "One of your territories went bankrupt" : "A territory went bankrupt: " + faction(owner).plural.toLowerCase()) +
+        ". Not enough coins for wages; units lost: " + dead + ".", "bad");
     }
   });
   if (isPlayer && totInc + totWages > 0)
-    logMsg("Начало хода: территории получили доход +" + totInc + ", жалованье −" + totWages + ".");
+    logMsg("Turn start: your territories earned +" + totInc + ", wages −" + totWages + ".");
   // 4) Юниты снова могут действовать.
   S.tiles.forEach(function (t) {
     if (t.owner === owner && t.occ && t.occ.kind === "unit") t.occ.moved = false;
@@ -69,7 +69,7 @@ function startTurn(owner) {
    начала хода игрока в следующем раунде, в том же порядке. */
 function orderText() {
   if (!S || !S.order) return "";
-  return S.order.map(function (id) { return id === "player" ? "Вы" : faction(id).plural; }).join(" → ");
+  return S.order.map(function (id) { return id === "player" ? "You" : faction(id).plural; }).join(" → ");
 }
 function runFoesSeq(list, done) {
   var idx = 0;
@@ -105,7 +105,7 @@ function endTurn() {
   runFoesSeq(after, function (stopped) {
     if (stopped || S.over) { S.busy = false; renderAll(); return; }
     S.turn++;
-    logMsg("Раунд " + S.turn + ". Порядок ходов тот же, что в начале игры: " + orderText() + ".");
+    logMsg("Round " + S.turn + ". The turn order is the same as at the start: " + orderText() + ".");
     var before = S.order.slice(0, S.order.indexOf("player"));
     runFoesSeq(before, function (stopped2) {
       if (stopped2 || S.over) { S.busy = false; renderAll(); return; }
@@ -121,10 +121,10 @@ function checkEnd() {
   FACTIONS.forEach(function (f) { if (f.id !== "player") foes += tilesOf(f.id).length; });
   if (foes === 0) {
     S.over = true;
-    showOverlay("Сад полностью ваш!", "Все вредители выгнаны за " + S.turn + " ходов. Гусеницы, птицы, еноты и слизни ушли искать сад попроще.");
+    showOverlay("The garden is all yours!", "All the pests were driven out in " + S.turn + " turns. The caterpillars, birds, raccoons and slugs went off to find an easier garden.");
   } else if (mine === 0) {
     S.over = true;
-    showOverlay("Вредители победили", "У вас не осталось ни одной клетки. Ничего страшного: новый сад генерируется одной кнопкой, а приёмы вы уже знаете.");
+    showOverlay("The pests won", "You have no hexes left. No harm done: a new garden is one button away, and you already know the tricks.");
   }
 }
 function showOverlay(title, text) {

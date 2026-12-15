@@ -7,21 +7,21 @@ var UNIT_COST = 10, SCARECROW_COST = 15; // цены по Slay
 var START_PER_CELL = 5;                  // стартовые монеты за каждую клетку территории: 2 клетки = 10, 3 = 15, 4 = 20 и т.д.
 
 var FACTIONS = [
-  { id: "player", plural: "Садовники", lair: "Домик",
-    units: ["", "Садовник", "Опытный садовник", "Мастер-садовник", "Главный садовник"] },
-  { id: "gus", plural: "Гусеницы", lair: "Кокон",
-    units: ["", "Гусеница", "Большая гусеница", "Огромная гусеница", "Гусеница-великан"] },
-  { id: "bird", plural: "Птицы", lair: "Гнездо",
-    units: ["", "Воробей", "Скворец", "Ворона", "Ястреб"] },
-  { id: "rak", plural: "Еноты", lair: "Нора",
-    units: ["", "Енотёнок", "Енот", "Большой енот", "Енот-вожак"] },
-  { id: "slug", plural: "Слизни", lair: "Слизистое гнездо",
-    units: ["", "Слизень", "Большой слизень", "Огромный слизень", "Слизень-великан"] }
+  { id: "player", plural: "Gardeners", lair: "House",
+    units: ["", "Gardener", "Skilled gardener", "Master gardener", "Head gardener"] },
+  { id: "gus", plural: "Caterpillars", lair: "Cocoon",
+    units: ["", "Caterpillar", "Big caterpillar", "Huge caterpillar", "Giant caterpillar"] },
+  { id: "bird", plural: "Birds", lair: "Nest",
+    units: ["", "Sparrow", "Starling", "Crow", "Hawk"] },
+  { id: "rak", plural: "Raccoons", lair: "Burrow",
+    units: ["", "Young raccoon", "Raccoon", "Big raccoon", "Raccoon chief"] },
+  { id: "slug", plural: "Slugs", lair: "Slime nest",
+    units: ["", "Slug", "Big slug", "Huge slug", "Giant slug"] }
 ];
 var FIDX = {}; FACTIONS.forEach(function (f, i) { FIDX[f.id] = i; });
 function faction(id) { return FACTIONS[FIDX[id]]; }
 
-var WEED_NAMES = { pyrei: "Пырей", oduv: "Одуванчик" };
+var WEED_NAMES = { pyrei: "Couch grass", oduv: "Dandelion" };
 var DIFFS = {
   easy:   { aggr: 0.6, reserve: 4, passChance: 0.25, cut: 0 },
   normal: { aggr: 0.85, reserve: 2, passChance: 0.08, cut: 0.6 },

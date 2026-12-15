@@ -36,21 +36,21 @@ function captureHex(fromKey, toKey) {
     }
   }
   if (owner === "player") {
-    var what = victimOcc && victimOcc.kind === "unit" ? faction(victim).units[victimOcc.level].toLowerCase()
-      : victimOcc && victimOcc.kind === "scarecrow" ? "пугало"
-      : victimWasCapital ? "логово" : "клетку";
-    logMsg("Ваш " + faction("player").units[unit.level].toLowerCase() + " захватил у " +
-      faction(victim).plural.toLowerCase() + ": " + what + ".", "good");
-    if (stolen > 0) logMsg("Вы взяли столицу врага и забрали всю её казну в казну вашей территории.", "good");
-    if (terrsOf(owner).length < myTerrsBefore) logMsg("Ваши территории соединились, казна теперь общая, а столицей осталась столица атакующей территории.", "good");
-    if (terrsOf(victim).length > victimTerrsBefore) logMsg("Территория вредителей разрезана на части, деньги поделены между частями.", "good");
-    if (!tilesOf(victim).length) logMsg(faction(victim).plural + " полностью выгнаны из сада!", "good");
+    var what = victimOcc && victimOcc.kind === "unit" ? "a " + faction(victim).units[victimOcc.level].toLowerCase()
+      : victimOcc && victimOcc.kind === "scarecrow" ? "a scarecrow"
+      : victimWasCapital ? "the lair" : "a hex";
+    logMsg("Your " + faction("player").units[unit.level].toLowerCase() + " captured " + what +
+      " from the " + faction(victim).plural.toLowerCase() + ".", "good");
+    if (stolen > 0) logMsg("You took the enemy capital and seized its whole treasury for your territory.", "good");
+    if (terrsOf(owner).length < myTerrsBefore) logMsg("Your territories merged; the gold is shared now, and the capital is the attacking territory's capital.", "good");
+    if (terrsOf(victim).length > victimTerrsBefore) logMsg("The pest territory was cut into pieces; its gold was split between the pieces.", "good");
+    if (!tilesOf(victim).length) logMsg(faction(victim).plural + " are driven out of the garden for good!", "good");
   } else if (victim === "player") {
-    logMsg(faction(owner).plural + " захватили вашу клетку" +
-      (victimOcc && victimOcc.kind === "unit" ? ": погиб " + faction("player").units[victimOcc.level].toLowerCase() : "") +
-      (victimOcc && victimOcc.kind === "scarecrow" ? ": пугало разрушено" : "") + ".", "bad");
-    if (stolen > 0) logMsg(faction(owner).plural + " взяли вашу столицу и забрали её казну: " + stolen + " монет.", "bad");
-    if (terrsOf("player").length > victimTerrsBefore) logMsg("Вашу территорию разрезали на части. Отрезанная часть может обанкротиться.", "bad");
+    logMsg(faction(owner).plural + " captured one of your hexes" +
+      (victimOcc && victimOcc.kind === "unit" ? ": your " + faction("player").units[victimOcc.level].toLowerCase() + " died" : "") +
+      (victimOcc && victimOcc.kind === "scarecrow" ? ": the scarecrow was destroyed" : "") + ".", "bad");
+    if (stolen > 0) logMsg(faction(owner).plural + " took your capital and seized its treasury: " + stolen + " coins.", "bad");
+    if (terrsOf("player").length > victimTerrsBefore) logMsg("Your territory was cut into pieces. The cut-off part may go bankrupt.", "bad");
   }
 }
 
@@ -79,14 +79,14 @@ function doUnitAction(fromKey, toKey) {
   var from = tile(fromKey), to = tile(toKey), unit = from.occ;
   if (!unit || unit.kind !== "unit") return;
   if (!to || to.outside || to.blocked) {
-    logMsg(to && to.blocked === "water" ? "Это лужа: клетка непроходима, её нельзя занять или захватить." : to && to.blocked === "rock" ? "Здесь валун: клетка непроходима, её нельзя занять или захватить." : "Сюда нельзя.", "bad");
+    logMsg(to && to.blocked === "water" ? "That is a puddle: the hex is impassable; it cannot be occupied or captured." : to && to.blocked === "rock" ? "There is a boulder here: the hex is impassable; it cannot be occupied or captured." : "You can't go there.", "bad");
     renderAll(); return;
   }
   var terr = terrOf(fromKey);
   if (to.owner === "player" && terrOf(toKey) === terr) {
     // Внутри своей территории. На клетке столицы никто не стоит.
     if (to.capital) {
-      logMsg("Это клетка логова: на столице никто не стоит, сюда ходить нельзя.", "bad");
+      logMsg("That is the capital hex: nobody stands on a capital, and units cannot move there.", "bad");
       renderAll(); return;
     }
     if (!to.occ) {
@@ -94,7 +94,7 @@ function doUnitAction(fromKey, toKey) {
       to.occ = unit; from.occ = null;
       if (to.weed) {
         to.weed = null; unit.moved = true;
-        logMsg(faction("player").units[unit.level] + " выполол сорняк на своей клетке. Ход у него закончен.", "good");
+        logMsg("The " + faction("player").units[unit.level].toLowerCase() + " cleared a weed on its own hex. Its turn is spent.", "good");
         S.selUnit = null;
       } else {
         S.selUnit = toKey; // простое перемещение ход не тратит
@@ -103,23 +103,23 @@ function doUnitAction(fromKey, toKey) {
     } else if (to.occ.kind === "stump") {
       pushUndo();
       to.occ = unit; from.occ = null; unit.moved = true;
-      logMsg(faction("player").units[unit.level] + " убрал пенёк. Ход у него закончен.", "good");
+      logMsg("The " + faction("player").units[unit.level].toLowerCase() + " cleared a stump. Its turn is spent.", "good");
       S.selUnit = null; S.sel = toKey; S.lastPlaced = toKey;
     } else if (to.occ.kind === "unit") {
       if (to.occ === unit) { S.selUnit = null; renderAll(); return; }
-      if (unit.level + to.occ.level > 4) { logMsg("Сумма сил больше 4, объединить нельзя.", "bad"); renderAll(); return; }
+      if (unit.level + to.occ.level > 4) { logMsg("Combined strength would exceed 4; they cannot merge.", "bad"); renderAll(); return; }
       pushUndo();
       // Слияние тратит ход, только если хотя бы один из двух уже потратил свой:
       // атаковал врага, выполол сорняк или убрал пенёк. Если оба ещё не ходили
       // в этом смысле, слившийся юнит может ходить дальше в этот же ход.
       var mergedMoved = !!(unit.moved || to.occ.moved);
       to.occ.level += unit.level; to.occ.moved = mergedMoved; from.occ = null;
-      logMsg("Слияние: теперь здесь " + faction("player").units[to.occ.level].toLowerCase() +
-        " (сила " + to.occ.level + ", жалованье " + WAGES[to.occ.level] + "). " +
-        (mergedMoved ? "Один из них уже потратил ход, поэтому слившийся в этот ход уже ходил." : "Оба ещё не ходили, поэтому слившийся может ходить в этот же ход."), "good");
+      logMsg("Merged: this is now a " + faction("player").units[to.occ.level].toLowerCase() +
+        " (strength " + to.occ.level + ", wages " + WAGES[to.occ.level] + "). " +
+        (mergedMoved ? "One of them had already spent its turn, so the merged unit has acted this turn." : "Neither had acted yet, so the merged unit can still move this turn."), "good");
       S.selUnit = mergedMoved ? null : toKey; S.sel = toKey; S.lastPlaced = toKey;
     } else {
-      logMsg("Клетка занята пугалом, сюда нельзя.", "bad"); renderAll(); return;
+      logMsg("The hex is occupied by a scarecrow; you can't move there.", "bad"); renderAll(); return;
     }
   } else if (to.owner !== "player" && attackTargets(fromKey).has(toKey)) {
     pushUndo();
@@ -127,10 +127,10 @@ function doUnitAction(fromKey, toKey) {
     S.selUnit = null; S.sel = toKey; S.lastPlaced = toKey;
     checkEnd();
   } else if (to.owner !== "player") {
-    logMsg("Сюда атаковать нельзя: клетка не соседняя с территорией садовника или её защита " +
-      defense(toKey) + " не меньше силы " + unit.level + ".", "bad");
+    logMsg("Can't attack there: the hex is not next to the gardener's territory, or its defense " +
+      defense(toKey) + " is not below strength " + unit.level + ".", "bad");
   } else {
-    logMsg("Это клетка другой вашей территории. Сначала переместите садовника по его территории или захватите клетку между ними.", "bad");
+    logMsg("That hex belongs to another of your territories. Move the gardener within its own territory first, or capture the hex in between.", "bad");
   }
   renderAll();
 }
@@ -140,48 +140,48 @@ function placeBought(k) {
   var t = tile(k);
   var placedUnitKey = null;
   if (!t || t.outside || t.blocked) {
-    logMsg(t && t.blocked === "water" ? "Это лужа: сюда никого поставить нельзя." : t && t.blocked === "rock" ? "Здесь валун: сюда никого поставить нельзя." : "Сюда поставить нельзя.", "bad");
+    logMsg(t && t.blocked === "water" ? "That is a puddle: nobody can be placed there." : t && t.blocked === "rock" ? "There is a boulder here: nobody can be placed there." : "Can't place there.", "bad");
     renderAll(); return;
   }
-  if (!terr || terrOf(k) !== terr) { logMsg("Ставить можно только на клетки выбранной территории.", "bad"); renderAll(); return; }
+  if (!terr || terrOf(k) !== terr) { logMsg("You can only place on hexes of the selected territory.", "bad"); renderAll(); return; }
   if (S.buy === "unit") {
-    if (terr.money < UNIT_COST) { logMsg("В казне этой территории не хватает монет.", "bad"); renderAll(); return; }
-    if (t.capital) { logMsg("На клетке логово: на столице никто не стоит, садовника сюда не поставить.", "bad"); renderAll(); return; }
+    if (terr.money < UNIT_COST) { logMsg("This territory's treasury does not have enough coins.", "bad"); renderAll(); return; }
+    if (t.capital) { logMsg("The capital hex holds the lair: nobody stands on a capital, so a gardener cannot be placed there.", "bad"); renderAll(); return; }
     if (!t.occ) {
       pushUndo();
       terr.money -= UNIT_COST;
       t.occ = { kind: "unit", level: 1, moved: false };
-      if (t.weed) { t.weed = null; t.occ.moved = true; logMsg("Садовник вышел и сразу выполол сорняк на клетке. Очистка потратила его ход.", "good"); }
-      else { logMsg("Садовник вышел на работу и сразу выбран: следующий ваш щелчок по клетке будет его ходом в этот же ход.", "good"); placedUnitKey = k; }
+      if (t.weed) { t.weed = null; t.occ.moved = true; logMsg("The gardener came out and cleared the weed on the hex at once. Clearing spent its turn.", "good"); }
+      else { logMsg("The gardener is out and selected: your next tap on a hex is its move, this same turn.", "good"); placedUnitKey = k; }
       S.lastPlaced = k;
     } else if (t.occ.kind === "stump") {
       pushUndo();
       terr.money -= UNIT_COST;
       t.occ = { kind: "unit", level: 1, moved: true };
-      logMsg("Садовник вышел и убрал пенёк на клетке. Это потратило его ход.", "good");
+      logMsg("The gardener came out and cleared the stump on the hex. That spent its turn.", "good");
       S.lastPlaced = k;
     } else if (t.occ.kind === "unit") {
-      if (t.occ.level + 1 > 4) { logMsg("Здесь уже сила 4, сильнее некуда.", "bad"); renderAll(); return; }
+      if (t.occ.level + 1 > 4) { logMsg("This hex already has strength 4; it can't get stronger.", "bad"); renderAll(); return; }
       pushUndo();
       terr.money -= UNIT_COST;
       // Купленный юнит ещё не ходил, поэтому результат зависит от второго:
       // если тот тоже не ходил, слившийся может ходить в этот же ход.
       var mergedMoved = !!t.occ.moved;
       t.occ.level += 1; t.occ.moved = mergedMoved;
-      logMsg("Слияние при покупке: теперь здесь " + faction("player").units[t.occ.level].toLowerCase() + " (сила " + t.occ.level + "). " +
-        (mergedMoved ? "Тот юнит уже потратил ход, поэтому слившийся в этот ход уже ходил." : "Оба ещё не ходили, поэтому слившийся выбран и может ходить в этот же ход."), "good");
+      logMsg("Merged on purchase: this is now a " + faction("player").units[t.occ.level].toLowerCase() + " (strength " + t.occ.level + "). " +
+        (mergedMoved ? "That unit had already spent its turn, so the merged unit has acted this turn." : "Neither had acted yet, so the merged unit is selected and can move this turn."), "good");
       if (!mergedMoved) placedUnitKey = k;
       S.lastPlaced = k;
-    } else { logMsg("Клетка занята пугалом.", "bad"); renderAll(); return; }
+    } else { logMsg("The hex is occupied by a scarecrow.", "bad"); renderAll(); return; }
   } else if (S.buy === "scarecrow") {
-    if (terr.money < SCARECROW_COST) { logMsg("В казне этой территории не хватает монет.", "bad"); renderAll(); return; }
-    if (t.occ) { logMsg("Пугало ставится на пустую клетку.", "bad"); renderAll(); return; }
-    if (t.weed) { logMsg("На клетке сорняк. Сначала выполоть: поставьте сюда садовника.", "bad"); renderAll(); return; }
-    if (t.capital) { logMsg("На клетке домик, пугало сюда не встанет.", "bad"); renderAll(); return; }
+    if (terr.money < SCARECROW_COST) { logMsg("This territory's treasury does not have enough coins.", "bad"); renderAll(); return; }
+    if (t.occ) { logMsg("A scarecrow goes on an empty hex.", "bad"); renderAll(); return; }
+    if (t.weed) { logMsg("There is a weed on this hex. Clear it first: place a gardener here.", "bad"); renderAll(); return; }
+    if (t.capital) { logMsg("The house stands on this hex; a scarecrow won't fit here.", "bad"); renderAll(); return; }
     pushUndo();
     terr.money -= SCARECROW_COST;
     t.occ = { kind: "scarecrow" };
-    logMsg("Пугало поставлено: защита 2 у этой клетки и соседних своих.", "good");
+    logMsg("Scarecrow placed: defense 2 for this hex and its friendly neighbors.", "good");
     S.lastPlaced = k;
   }
   S.buy = null; S.sel = k;

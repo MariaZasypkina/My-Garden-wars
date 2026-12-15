@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
-    <title>Сад на гексах</title>
+    <title>Hex Garden</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,400;0,600;0,700;0,800;0,900;1,600&family=Caveat:wght@600;700&display=swap" rel="stylesheet" />
@@ -13,123 +13,107 @@
   </head>
   <body>
     <div class="wrap">
-      <div class="stats" role="status">
-        <div class="stat"><span class="k">Ход</span><span class="v" id="stTurn">1</span></div>
-        <div class="stat coins"><span class="k">Казна, все территории</span><span class="v" id="stCoins">0</span></div>
-        <div class="stat"><span class="k">Мои клетки</span><span class="v" id="stMine">0</span></div>
-        <div class="stat grow"><span class="k">Вредители</span><span class="v" id="stFoes">0</span></div>
+      <header class="topbar" role="status">
+        <div class="tb-turn">Turn <b id="stTurn">1</b></div>
+        <div class="tb-gold"><span class="k">Territory gold</span><span class="v" id="stGold">–</span><span class="sub" id="stGoldSub"></span></div>
+        <button class="infobtn" id="btnInfo" aria-label="Log, tile details and rules" title="Log and rules">?</button>
+      </header>
+
+      <section class="board-card" aria-label="Game board">
+        <svg id="board" role="application" aria-label="Hex garden board"></svg>
+      </section>
+
+      <div class="hint"><span class="hand">tip</span><span id="hintText"></span></div>
+
+      <div class="pbar-wrap">
+        <div class="pbar" id="pbar" role="img" aria-label="Each side's share of the garden, in turn order"></div>
+        <div class="plegend" id="plegend"></div>
       </div>
 
-      <div class="layout">
-        <section class="board-card" aria-label="Игровое поле">
-          <svg id="board" role="application" aria-label="Шестиугольное поле сада"></svg>
-          <div class="hint"><span class="hand">подсказка</span><span id="hintText"></span></div>
-        </section>
-
-        <aside class="side">
-          <div class="card turncard">
-            <div class="turnrow">
-              <button class="endturn" id="btnEndTurn">Завершить ход</button>
-              <button class="undobtn" id="btnUndo" title="Отменить последнее действие этого хода">Отмена</button>
-            </div>
-          </div>
-
-          <div class="card">
-            <h2>Покупки <span class="note">за деньги выбранной территории</span></h2>
-            <p class="sub">Сначала нажмите на свою территорию, потом на покупку и на клетку, куда поставить. Купленный садовник сразу выбран и может ходить в этот же ход, если не потратил его на сорняк или пенёк. Сильных садовников не купить: они получаются слиянием двух послабее.</p>
-            <div class="shop" id="shopBuy"></div>
-          </div>
-
-          <div class="card">
-            <h2>Участники</h2>
-            <p class="sub" id="orderLine">Порядок ходов на всю игру: </p>
-            <div class="fbars" id="factionList"></div>
-          </div>
-
-          <div class="card">
-            <h2>Клетка и территория</h2>
-            <div class="info" id="tileInfo"><span class="empty">Нажмите на клетку поля, чтобы посмотреть, что на ней. Казна видна только у ваших территорий.</span></div>
-          </div>
-
-          <div class="card">
-            <h2>Что происходит</h2>
-            <ul class="log" id="log"></ul>
-          </div>
-
-          <div class="card">
-            <h2>Новая игра</h2>
-            <p class="sub">Насколько хитро играют вредители. Сложность действует со следующего сада: сам по себе выбор текущую игру не сбрасывает.</p>
-            <div class="controls">
-              <div class="seg" id="diffSeg" role="group" aria-label="Сложность">
-                <button data-diff="easy">Мирные</button>
-                <button data-diff="normal" class="on">Обычные</button>
-                <button data-diff="hard">Наглые</button>
-              </div>
-              <button class="btn-ghost" id="btnNew">Сгенерировать сад</button>
-            </div>
-          </div>
-        </aside>
-      </div>
-
-      <details class="rules">
-        <summary>Как играть</summary>
-        <div class="rules-body">
-          <h3>Цель</h3>
-          <p>Захватить весь сад: выгнать гусениц, птиц, енотов и слизней со всех клеток. Если у вас не останется ни одной клетки, игра проиграна. Вредители играют по тем же правилам, что и вы, и тоже усиливаются слиянием.</p>
-          <h3>Поле, лужи и валуны</h3>
-          <ul>
-            <li>Каждый новый сад имеет свою форму, это не прямоугольник: контур каждый раз генерируется заново и подстраивается под экран телефона.</li>
-            <li>Лужи и большие камни (валуны) это непроходимые клетки. Их нельзя захватить, занять, поставить на них юнита или пугало и нельзя пройти сквозь них. Они просто ограничивают и усложняют карту.</li>
-            <li>Соседние клетки лужи рисуются одним общим пятном воды без внутренних границ: вода светлая и полупрозрачная, а край лужи плавный и слегка волнистый, не из прямых линий. Вокруг поля и в прорехах формы лежит газон, а не пустота.</li>
-            <li>Территории рисуются цельно: внутри нет жёсткой сетки, цвет плавно темнеет от середины территории к её внешней границе. Тонкая светлая линия остаётся только по периметру, а у выбранной территории периметр подсвечен золотым.</li>
-          </ul>
-          <h3>Порядок ходов</h3>
-          <p>Порядок ходов выбирается случайно один раз, в начале игры, и дальше не меняется всю игру: если еноты ходят первыми, вы вторыми, а слизни третьими, так будет в каждом раунде. Порядок показан в блоке «Участники». Вредители, которые ходят раньше вас, делают свой ход до вас, остальные после. Фракции при генерации сада тоже расселяются в случайном порядке, а оставшиеся ничейные клетки не достаются автоматически последней фракции.</p>
-          <h3>Территории и казна</h3>
-          <ul>
-            <li>Соседние клетки одного хозяина образуют территорию. У территории из двух и более клеток есть столица (логово): у вас домик, у птиц гнездо, у енотов нора, у гусениц кокон, у слизней слизистое гнездо.</li>
-            <li>На клетке столицы никто не стоит и сорняки на ней не растут: там всегда только само логово. Поставить или передвинуть туда юнита нельзя.</li>
-            <li>У каждой территории своя казна. В начале игры казна зависит от размера именно этой территории: 5 монет за каждую клетку. У самой маленькой территории из двух клеток 10 монет, у территории из трёх клеток 15, из четырёх 20 и так далее, поэтому даже самая маленькая территория сразу может купить одного садовника. Казна вашей выбранной территории видна в подсказке над полем и в блоке «Клетка и территория». Сколько денег у вредителей, вы не знаете: их казна скрыта. В начале хода территория получает 1 монету за каждую свою клетку без сорняка и платит жалованье своим юнитам.</li>
-            <li>Если две территории соединились захватом, их деньги складываются, а столицей объединённой территории остаётся столица той территории, откуда пришёл юнит, который их соединил. Если территорию разрезали на части, деньги делятся пропорционально числу клеток. Одиночная клетка территорией не считается, казны у неё нет.</li>
-            <li>Наша фишка: если вы захватываете именно столицу врага, вы забираете и всю казну её территории себе. Если просто разрезать территорию врага без захвата столицы, казна по-прежнему делится между её частями. То же правило работает и против вас: берегите свои столицы.</li>
-            <li>Банкротство: если территории не хватает монет на жалованье, погибают все её юниты сразу, на их месте остаются пеньки, а казна обнуляется.</li>
-          </ul>
-          <h3>Юниты и слияние</h3>
-          <ul>
-            <li>В начале игры юнитов не выдают никому, ни вам, ни вредителям: все садовники и вредители только покупаются за деньги своих территорий.</li>
-            <li>Купить можно только юнита силы 1 за 10 монет. Жалованье растёт с силой: 2, 6, 18 и 54 монеты за ход.</li>
-            <li>Купленный юнит может ходить сразу в этот же ход: после покупки он сам становится выбранным, и следующий щелчок по клетке будет его ходом. Исключение: если он при покупке сразу выполол сорняк или убрал пенёк, его ход на этом потрачен.</li>
-            <li>Юниты, которые ещё не потратили ход, слегка качаются и подсвечены тёплым светом. Ходившие юниты выглядят приглушённо.</li>
-            <li>Юнит, поставленный на своего же юнита, сливается с ним: силы складываются, максимум 4. Если оба юнита ещё не потратили ход (не атаковали врага, не пололи сорняк и не убирали пенёк), слившийся юнит может ходить дальше в этот же ход и сразу выбран. Если хотя бы один уже потратил ход, слившийся в этот ход уже ходил.</li>
-            <li>По своей территории юнит перемещается на любую клетку, и простое перемещение ход не тратит: можно сначала подойти, потом атаковать.</li>
-            <li>Юнит, поставленный на сорняк или пенёк в своей территории, убирает его, и на этом его ход заканчивается: очистка территории тратит ход.</li>
-          </ul>
-          <h3>Бой и защита</h3>
-          <ul>
-            <li>Атаковать можно клетку, соседнюю с территорией атакующего юнита. Атака проходит, только если сила атакующего строго больше защиты клетки. Равная сила не побеждает.</li>
-            <li>Защита клетки это максимум из: силы юнита на ней, пугала (2), логова (1), пенька (1) и всего того же на соседних клетках того же хозяина.</li>
-            <li>Поэтому садовник силой 1 не возьмёт клетку, которую защищает хоть кто-то. Сила 2 бьёт одиночек и логова, сила 3 берёт пугала, сила 4 берёт всё, кроме юнита силы 4.</li>
-            <li>Случайности в бою нет: всё решает сравнение сил и защиты.</li>
-          </ul>
-          <h3>Пугала</h3>
-          <p>Пугало стоит 15 монет, жалованья не требует и не двигается. Ставится на пустую клетку своей территории без сорняка и даёт защиту 2 ей и соседним своим клеткам.</p>
-          <h3>Сорняки и пеньки</h3>
-          <ul>
-            <li>Клетка с сорняком не приносит доход. Сорняки не атакуют, они давят экономикой.</li>
-            <li>Пырей вырастает на пустой клетке, если рядом два и более пырея. Одуванчик растёт по краям поля, вдоль забора, если рядом есть хоть один одуванчик. Рост вероятностный, примерно в половине случаев.</li>
-            <li>Пенёк остаётся на месте погибшего юнита и даёт защиту 1. В начале следующего хода хозяина клетки пенёк превращается в сорняк.</li>
-          </ul>
-          <h3>Главный приём</h3>
-          <p>Режьте территории вредителей на части. Отрезанная часть теряет общую казну, делится деньгами, а одиночные клетки и вовсе остаются без казны: их юниты погибнут от нехватки жалованья в начале следующего хода. И берегите свои территории от разрезания.</p>
+      <div class="panel">
+        <div class="shop" id="shopBuy"></div>
+        <div class="turnrow">
+          <button class="endturn" id="btnEndTurn">End turn</button>
+          <button class="undobtn" id="btnUndo" title="Undo the last action of this turn">Undo</button>
         </div>
-      </details>
+        <div class="controls">
+          <div class="seg" id="diffSeg" role="group" aria-label="Difficulty for the next garden">
+            <button data-diff="easy">Peaceful</button>
+            <button data-diff="normal" class="on">Normal</button>
+            <button data-diff="hard">Brazen</button>
+          </div>
+          <button class="btn-ghost" id="btnNew">New garden</button>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="overlay sheet" id="infoSheet" role="dialog" aria-modal="true" aria-label="Log, tile details and rules">
+      <div class="box sheet-box">
+        <button class="sheet-close" id="btnInfoClose" aria-label="Close">×</button>
+        <h2>Selected tile</h2>
+        <div class="info" id="tileInfo"><span class="empty">Tap a hex on the board to see what is on it. Only the gold of your own territories is visible.</span></div>
+        <h2>Log</h2>
+        <p class="orderline" id="orderLine"></p>
+        <ul class="log" id="log"></ul>
+        <h2>How to play</h2>
+        <div class="rules-body">
+          <h3>Goal</h3>
+          <p>Take over the whole garden: drive the caterpillars, birds, raccoons and slugs off every hex. If you are left without a single hex, you lose. The pests play by the same rules as you, and they merge to grow stronger too.</p>
+          <h3>The board, puddles and boulders</h3>
+          <ul>
+            <li>Every new garden has its own shape, not a rectangle: the outline is generated fresh each time.</li>
+            <li>Puddles and boulders are impassable hexes. They cannot be captured, occupied, or passed through, and nothing can be placed on them. They simply shape and complicate the map.</li>
+            <li>Neighboring puddle hexes are drawn as one shared patch of water with no inner borders: the water is light and translucent, and the edge of a puddle is smooth and slightly wavy, not made of straight lines. Around the board and in the gaps of the shape there is lawn, not emptiness.</li>
+            <li>Territories are drawn as one piece: there is no hard grid inside, and the color darkens smoothly from the middle of a territory toward its outer edge. A thin light line stays only along the perimeter, and the selected territory's perimeter is highlighted in gold.</li>
+          </ul>
+          <h3>Turn order</h3>
+          <p>The turn order is drawn at random once, at the start of the game, and never changes: if the raccoons move first, you second and the slugs third, it stays that way in every round. Pests whose turn comes before yours move before you, the rest move after. The factions are also settled onto the garden in random order, and leftover unclaimed hexes do not automatically go to the last faction.</p>
+          <h3>Territories and gold</h3>
+          <ul>
+            <li>Neighboring hexes of one owner form a territory. A territory of two or more hexes has a capital (a lair): a house for you, a nest for the birds, a burrow for the raccoons, a cocoon for the caterpillars, a slime nest for the slugs.</li>
+            <li>Nobody stands on a capital hex and no weeds grow there: only the lair itself is ever there. A unit cannot be placed or moved onto it.</li>
+            <li>Each territory has its own treasury. At the start of the game the treasury depends on the size of that territory: 5 coins per hex. The smallest territory, two hexes, has 10 coins, a three-hex territory has 15, a four-hex one 20, and so on, so even the smallest territory can buy one gardener right away. The gold of your selected territory is shown at the top of the screen. How much gold the pests have is unknown to you: their treasuries are hidden. At the start of a turn, a territory earns 1 coin for each of its hexes without a weed and pays wages to its units.</li>
+            <li>If two territories join through a capture, their gold is added together, and the capital of the merged territory is the capital of the territory the joining unit came from. If a territory is cut into pieces, its gold is split in proportion to the number of hexes. A single hex is not a territory and has no treasury.</li>
+            <li>Our signature rule: if you capture the enemy capital itself, you take that territory's whole treasury for yourself. If you merely cut an enemy territory apart without taking its capital, the gold is still split between its parts. The same rule works against you: guard your capitals.</li>
+            <li>Bankruptcy: if a territory cannot cover wages, all its units die at once, stumps are left in their place, and the treasury is emptied.</li>
+          </ul>
+          <h3>Units and merging</h3>
+          <ul>
+            <li>No units are handed out at the start, to you or to the pests: every gardener and pest is bought with its territory's gold.</li>
+            <li>Only a strength 1 unit can be bought, for 10 coins. Wages grow with strength: 2, 6, 18 and 54 coins per turn.</li>
+            <li>A bought unit can move in the same turn: after the purchase it is selected, and your next tap on a hex is its move. Exception: if it cleared a weed or a stump while being placed, its turn is spent.</li>
+            <li>Units that have not spent their turn yet sway slightly and glow with a warm light. Units that have moved look muted.</li>
+            <li>A unit placed on your own unit merges with it: the strengths add up, to a maximum of 4. If neither unit has spent its turn yet (no attack, no weed or stump clearing), the merged unit can still move this turn and is selected at once. If at least one of them had spent its turn, the merged unit has already acted this turn.</li>
+            <li>Inside its own territory a unit moves to any hex, and plain movement does not spend its turn: it can step closer first and attack after.</li>
+            <li>A unit placed on a weed or a stump in its own territory clears it, and its turn ends there: clearing spends the turn.</li>
+          </ul>
+          <h3>Combat and defense</h3>
+          <ul>
+            <li>You can attack a hex that neighbors the attacking unit's territory. An attack succeeds only if the attacker's strength is strictly greater than the hex's defense. Equal strength does not win.</li>
+            <li>A hex's defense is the maximum of: the strength of the unit on it, a scarecrow (2), a lair (1), a stump (1), and the same things on neighboring hexes of the same owner.</li>
+            <li>So a strength 1 gardener will not take a hex defended by anyone at all. Strength 2 beats lone units and lairs, strength 3 takes scarecrows, strength 4 takes everything except a strength 4 unit.</li>
+            <li>There is no randomness in combat: strength against defense decides everything.</li>
+          </ul>
+          <h3>Scarecrows</h3>
+          <p>A scarecrow costs 15 coins, needs no wages and never moves. It is placed on an empty hex of its territory with no weed, and gives defense 2 to that hex and its friendly neighbors.</p>
+          <h3>Weeds and stumps</h3>
+          <ul>
+            <li>A hex with a weed earns no income. Weeds do not attack; they press on the economy.</li>
+            <li>Couch grass grows on an empty hex if two or more couch grass hexes are next to it. Dandelions grow along the edges of the board, by the fence, if at least one dandelion is nearby. Growth is a coin flip, roughly half the time.</li>
+            <li>A stump is left where a unit died and gives defense 1. At the start of the hex owner's next turn, the stump turns into a weed.</li>
+          </ul>
+          <h3>The key move</h3>
+          <p>Cut pest territories into pieces. A cut-off part loses the shared treasury, the gold is split, and single hexes are left with no treasury at all: their units will die for unpaid wages at the start of the next turn. And keep your own territories from being cut.</p>
+        </div>
+      </div>
     </div>
 
     <div class="overlay" id="overlay">
       <div class="box">
-        <h2 id="ovTitle">Сад ваш!</h2>
+        <h2 id="ovTitle">The garden is yours!</h2>
         <p id="ovText"></p>
-        <button class="again" id="btnAgain">Играть ещё</button>
+        <button class="again" id="btnAgain">Play again</button>
       </div>
     </div>
 
