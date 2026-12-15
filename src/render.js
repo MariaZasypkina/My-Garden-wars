@@ -1,5 +1,5 @@
 "use strict";
-/* ================= Отрисовка ================= */
+/* ================= Rendering ================= */
 function roundedHexPath(cx, cy, size) {
   var pts = [];
   for (var i = 0; i < 6; i++) {
@@ -23,8 +23,8 @@ function center(k) {
   return [HEX * Math.sqrt(3) * (c + 0.5 * (r % 2)) + HEX, HEX * 1.5 * r + HEX];
 }
 
-/* Оттенки территории: [внешняя граница, середина, глубь]. Цвет плавно
-   темнеет к границе всей территории, а не к краям каждого гекса. */
+/* Territory shades: [outer edge, middle, depth]. The color smoothly
+   darkens toward the border of the whole territory, not toward each hex's edges. */
 var FACTION_SHADES = {
   player: { light: ["#8fb95e", "#a9cf7d", "#c4e29b"], dark: ["#4a702c", "#5d8a38", "#719f47"] },
   gus: { light: ["#dfae42", "#eec96e", "#f6dc96"], dark: ["#7d6424", "#9a7c2e", "#ad8f3c"] },
@@ -44,7 +44,7 @@ function hexCorners(cx, cy, size) {
   }
   return pts;
 }
-/* Глубина клетки внутри её территории: 0 у внешней границы, дальше внутрь больше. */
+/* Depth of a hex inside its territory: 0 at the outer border, greater further inside. */
 function terrDepth() {
   var depth = new Map();
   S.tiles.forEach(function (t, k) {
@@ -72,9 +72,9 @@ function terrDepth() {
   S.tiles.forEach(function (t, k) {
     if (!t.outside && !t.blocked && t.owner && !depth.has(k)) depth.set(k, 2);
   });
-  // На этом поле территории часто толщиной в две клетки, полностью внутренних
-  // клеток почти нет, поэтому оттенок зависит ещё и от доли своих соседей:
-  // чем больше соседей той же территории, тем светлее клетка.
+  // On this board territories are often two hexes thick, with almost no fully interior
+  // hexes, so the shade also depends on the share of own neighbors:
+  // the more neighbors from the same territory, the lighter the hex.
   var shade = new Map();
   S.tiles.forEach(function (t, k) {
     if (t.outside || t.blocked || !t.owner) return;
@@ -85,7 +85,7 @@ function terrDepth() {
   });
   return shade;
 }
-/* Концы общей стороны двух соседних гексов. */
+/* Endpoints of the shared side of two neighboring hexes. */
 function sharedEdgeEnds(k, n, size) {
   var a = center(k), b = center(n);
   var corners = hexCorners(a[0], a[1], size);
@@ -98,13 +98,13 @@ function sharedEdgeEnds(k, n, size) {
   }
   return best;
 }
-/* Путь общей стороны двух соседних гексов: для периметров и тонких подсказок. */
+/* Path of the shared side of two neighboring hexes: for perimeters and thin hints. */
 function sharedEdgePath(k, n, size) {
   var best = sharedEdgeEnds(k, n, size);
   return "M" + best[0][0].toFixed(1) + " " + best[0][1].toFixed(1) + " L" + best[1][0].toFixed(1) + " " + best[1][1].toFixed(1);
 }
-/* Та же сторона, но слегка волнистая: середина дугой уходит то наружу,
-   то внутрь, поэтому край лужи плавный, а не из прямых отрезков. */
+/* The same side, but slightly wavy: the middle arcs outward or
+   inward, so a puddle edge is smooth rather than made of straight segments. */
 function wavyEdgePath(k, n, size) {
   var ends = sharedEdgeEnds(k, n, size);
   var p = ends[0], q = ends[1];
@@ -118,7 +118,7 @@ function wavyEdgePath(k, n, size) {
   var cxp = mx + nx / nl * amp, cyp = my + ny / nl * amp;
   return "M" + p[0].toFixed(1) + " " + p[1].toFixed(1) + " Q" + cxp.toFixed(1) + " " + cyp.toFixed(1) + " " + q[0].toFixed(1) + " " + q[1].toFixed(1);
 }
-/* Волнистый замкнутый контур гекса: для клеток воды у самого края сетки. */
+/* Wavy closed hex outline: for water hexes at the very edge of the grid. */
 function wavyHexPath(cx, cy, size, seed) {
   var corners = hexCorners(cx, cy, size);
   var d = "";
@@ -153,7 +153,7 @@ function renderBoard() {
   var scheme = schemeName();
   var depth = terrDepth();
   var edges = "";
-  // Газон под всем полем: прорехи формы и щели между гексами больше не тёмные.
+  // Lawn under the whole board: gaps in the shape and between hexes are no longer dark.
   var out = '<rect x="0" y="0" width="' + w.toFixed(0) + '" height="' + h.toFixed(0) + '" fill="' + (scheme === "dark" ? "#26331a" : "#dde7c4") + '"/>';
   S.tiles.forEach(function (t, k) {
     if (!t.outside) return;
@@ -167,10 +167,10 @@ function renderBoard() {
     var ctr = center(k), cx = ctr[0], cy = ctr[1];
     var hexPath = roundedHexPath(cx, cy, HEX - 2.5);
     if (t.blocked === "water") {
-      // Вода одним пятном: увеличенные гексы тем же цветом, что и заливка,
-      // без внутренних границ. Сама вода светлая и полупрозрачная, а контур
-      // по внешнему краю скопления слегка волнистый, не из прямых линий.
-      // Волны не на каждой клетке, чтобы вода не перетягивала взгляд.
+      // Water as one patch: enlarged hexes in the same color as the fill,
+      // with no inner borders. The water itself is light and translucent, and the outline
+      // along the cluster's outer edge is slightly wavy, not made of straight lines.
+      // Waves are not on every hex, so the water does not draw too much attention.
       var wsh = WATER_SHADES[scheme];
       var crw = parseKey(k);
       out += '<g class="hex blocked" data-key="' + k + '">'
@@ -193,8 +193,8 @@ function renderBoard() {
       if (S.sel === k) edges += '<path class="edge edge-sel" d="' + hexPath + '"/>';
       return;
     }
-    // Цельная территория: гексы сидят плотно, обводка совпадает с заливкой,
-    // а оттенок зависит от глубины клетки внутри территории.
+    // Solid territory: hexes sit tightly, the stroke matches the fill,
+    // and the shade depends on the hex's depth inside the territory.
     var shades = FACTION_SHADES[t.owner][scheme];
     var fill = shades[Math.min(depth.get(k) || 0, 2)];
     var cls = "hex";
@@ -208,8 +208,8 @@ function renderBoard() {
       + (t.weed ? '<g class="piece" transform="translate(' + (cx + 15) + "," + (cy - 14) + ') scale(0.72)">' + weedSVG(t.weed) + "</g>" : "")
       + (t.occ ? '<g class="piece' + (S.lastPlaced === k ? " pop" : "") + '" transform="translate(' + cx + "," + cy + ')">' + pieceInner + "</g>" : "")
       + "</g>";
-    // Внутри территории только едва заметная подсказка клеток, по внешнему
-    // краю выбранной территории золотой периметр вместо сетки по каждому гексу.
+    // Inside a territory only a barely visible hex hint; along the outer
+    // edge of the selected territory a gold perimeter instead of a grid on every hex.
     neighbors(k).forEach(function (n) {
       var nt = tile(n);
       if (nt && !nt.outside && !nt.blocked && nt.terr === t.terr) {
@@ -275,7 +275,7 @@ function renderInfo() {
       if (terr.money + inc < wag)
         rows += '<div class="row"><span>Forecast</span><b class="neg">bankruptcy at the start of the turn: all units die</b></div>';
     } else {
-      // Сколько денег у вредителей, игрок не знает: ни казны, ни дохода.
+      // The player does not know how much money the pests have: neither treasury nor income.
       rows += '<div class="row"><span>Territory gold</span><b>unknown</b></div>';
     }
   }
@@ -284,8 +284,8 @@ function renderInfo() {
 
 function renderStats() {
   document.getElementById("stTurn").textContent = S.turn;
-  // Сверху золото именно текущей (выбранной) территории, а не сумма по всем:
-  // у каждой территории своя казна, и тратится только она.
+  // At the top, the gold of the current (selected) territory only, not the total across all:
+  // each territory has its own treasury, and only it is spent.
   var goldEl = document.getElementById("stGold");
   var subEl = document.getElementById("stGoldSub");
   var terr = selectedTerr();
@@ -304,9 +304,9 @@ function renderStats() {
 
 function renderFactions() {
   document.getElementById("orderLine").textContent = "Turn order for the whole game: " + orderText() + ".";
-  // Участники одной общей полосой в порядке ходов: ширина отрезка это доля
-  // клеток стороны от всех занятых клеток, соотношение видно по объёму,
-  // без чисел. Денег вредителей здесь нет: их казна игроку не видна.
+  // Participants as one shared bar in turn order: a segment's width is the share
+  // of the side's hexes out of all occupied hexes; the ratio is visible by volume,
+  // with no numbers. Pest money is not shown here: their treasury is hidden from the player.
   var order = S.order || FACTIONS.map(function (f) { return f.id; });
   var total = 0;
   FACTIONS.forEach(function (f) { total += tilesOf(f.id).length; });
@@ -340,7 +340,7 @@ function renderShop() {
     if (S.buy === b.getAttribute("data-buy")) b.classList.add("active");
   });
   if (terr && terr.orphan) {
-    // одиночная клетка не может покупать
+    // a single hex cannot buy
   }
 }
 
@@ -376,4 +376,3 @@ function renderAll() {
   document.getElementById("btnEndTurn").disabled = S.busy || S.over;
   document.getElementById("btnUndo").disabled = S.busy || S.over || !S.undoStack.length;
 }
-

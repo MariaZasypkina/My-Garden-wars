@@ -4,7 +4,7 @@
    Strategy: precache the app shell on install, then stale-while-revalidate
    for same-origin GET requests, so a fresh deploy reaches the player on the
    next launch while offline play keeps working from the cache. */
-var CACHE = "garden-wars-v1";
+var CACHE = "garden-wars-v2";
 var SHELL = [
   "./",
   "index.html",

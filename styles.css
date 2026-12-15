@@ -55,9 +55,9 @@
         }
       }
       * { box-sizing: border-box; }
-      /* overscroll-behavior: none отключает обновление страницы жестом
-         «потянуть вниз» и передачу прокрутки наружу: игра хранится только
-         в памяти страницы, и перезагрузка сбрасывает партию. */
+      /* overscroll-behavior: none disables the pull-to-refresh gesture
+         and scroll chaining to the outer page: the game lives only in
+         page memory, and a reload resets the match. */
       html, body { margin: 0; padding: 0; overscroll-behavior: none; }
       body {
         font-family: "Nunito", system-ui, sans-serif;
@@ -111,7 +111,7 @@
       .hex:hover .face { filter: brightness(1.07); }
       .hex.blocked:hover .face { filter: none; }
       .hex.dim { opacity: .55; }
-      /* Контуры поверх поля: периметр территории, выбранная клетка, цели. */
+      /* Outlines over the board: territory perimeter, selected hex, targets. */
       .edge { pointer-events: none; stroke-linecap: round; fill: none; }
       .edge-perim { stroke: var(--gold); stroke-width: 3; opacity: .9; }
       .edge-sel { stroke: var(--terra); stroke-width: 4.2; }
@@ -122,7 +122,7 @@
       .piece { pointer-events: none; }
       .piece.pop { animation: pop .28s ease; transform-origin: center; transform-box: fill-box; }
       @keyframes pop { 0% { transform: scale(.4); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
-      /* Юниты, которые ещё не ходили: лёгкое покачивание и тёплая подсветка. */
+      /* Units that have not moved yet: gentle sway and a warm glow. */
       .sway { animation: sway 1.7s ease-in-out infinite; transform-origin: center; transform-box: fill-box; filter: drop-shadow(0 0 4px rgba(217,154,38,.95)) drop-shadow(0 0 1.5px rgba(255,240,190,.9)); }
       @keyframes sway { 0%, 100% { transform: rotate(-3.2deg) translateY(0); } 50% { transform: rotate(3.2deg) translateY(-1.6px); } }
       @media (prefers-reduced-motion: reduce) {

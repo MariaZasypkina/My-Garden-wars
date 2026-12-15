@@ -1,18 +1,18 @@
 "use strict";
-/* ================= Захват клетки =================
-   Общая механика для игрока и вредителей. После захвата территории
-   пересчитываются: слияния и разрезания обрабатывает computeTerrs. */
+/* ================= Hex capture =================
+   Shared mechanics for the player and pests. After a capture, territories
+   are recomputed: computeTerrs handles merges and splits. */
 function captureHex(fromKey, toKey) {
   var from = tile(fromKey), to = tile(toKey);
   var unit = from.occ, owner = from.owner;
   var victim = to.owner, victimOcc = to.occ, victimWasCapital = to.capital;
   var myTerrsBefore = terrsOf(owner).length;
   var victimTerrsBefore = terrsOf(victim).length;
-  // Столица объединившейся территории: столица территории атакующего.
+  // Capital of the merged territory: the attacking territory's capital.
   var fromTerr = terrOf(fromKey);
   var attackerCapital = fromTerr && !fromTerr.orphan ? fromTerr.capital : null;
-  // Наша фишка: при захвате именно столицы врага её казна переходит
-  // захватившему, а не делится между остатками территории жертвы.
+  // Our signature rule: when the enemy capital itself is captured, its treasury goes
+  // to the capturer instead of being split among the victim territory's remnants.
   var stolen = 0;
   if (victimWasCapital) {
     var victimTerr = terrOf(toKey);
@@ -54,8 +54,8 @@ function captureHex(fromKey, toKey) {
   }
 }
 
-/* Куда юнит может атаковать: клетки, соседние с его территорией, чужие,
-   и только если его сила строго больше защиты клетки. */
+/* Where a unit can attack: hexes neighboring its territory, belonging to others,
+   and only if its strength is strictly greater than the hex's defense. */
 function attackTargets(unitKey) {
   var t = tile(unitKey), terr = terrOf(unitKey), out = new Set();
   if (!t || !t.occ) return out;
@@ -68,7 +68,7 @@ function attackTargets(unitKey) {
   });
   return out;
 }
-/* ================= Действия игрока ================= */
+/* ================= Player actions ================= */
 function selectedTerr() {
   if (!S.sel) return null;
   var terr = terrOf(S.sel);
@@ -84,7 +84,7 @@ function doUnitAction(fromKey, toKey) {
   }
   var terr = terrOf(fromKey);
   if (to.owner === "player" && terrOf(toKey) === terr) {
-    // Внутри своей территории. На клетке столицы никто не стоит.
+    // Inside its own territory. Nobody stands on a capital hex.
     if (to.capital) {
       logMsg("That is the capital hex: nobody stands on a capital, and units cannot move there.", "bad");
       renderAll(); return;
@@ -97,7 +97,7 @@ function doUnitAction(fromKey, toKey) {
         logMsg("The " + faction("player").units[unit.level].toLowerCase() + " cleared a weed on its own hex. Its turn is spent.", "good");
         S.selUnit = null;
       } else {
-        S.selUnit = toKey; // простое перемещение ход не тратит
+        S.selUnit = toKey; // plain movement does not spend the turn
       }
       S.sel = toKey; S.lastPlaced = toKey;
     } else if (to.occ.kind === "stump") {
@@ -109,9 +109,9 @@ function doUnitAction(fromKey, toKey) {
       if (to.occ === unit) { S.selUnit = null; renderAll(); return; }
       if (unit.level + to.occ.level > 4) { logMsg("Combined strength would exceed 4; they cannot merge.", "bad"); renderAll(); return; }
       pushUndo();
-      // Слияние тратит ход, только если хотя бы один из двух уже потратил свой:
-      // атаковал врага, выполол сорняк или убрал пенёк. Если оба ещё не ходили
-      // в этом смысле, слившийся юнит может ходить дальше в этот же ход.
+      // Merging spends the turn only if at least one of the two already spent theirs:
+      // attacked an enemy, cleared a weed, or removed a stump. If neither has acted
+      // in that sense yet, the merged unit can still move this turn.
       var mergedMoved = !!(unit.moved || to.occ.moved);
       to.occ.level += unit.level; to.occ.moved = mergedMoved; from.occ = null;
       logMsg("Merged: this is now a " + faction("player").units[to.occ.level].toLowerCase() +
@@ -164,8 +164,8 @@ function placeBought(k) {
       if (t.occ.level + 1 > 4) { logMsg("This hex already has strength 4; it can't get stronger.", "bad"); renderAll(); return; }
       pushUndo();
       terr.money -= UNIT_COST;
-      // Купленный юнит ещё не ходил, поэтому результат зависит от второго:
-      // если тот тоже не ходил, слившийся может ходить в этот же ход.
+      // A bought unit has not acted yet, so the result depends on the other one:
+      // if it has not acted either, the merged unit can still move this turn.
       var mergedMoved = !!t.occ.moved;
       t.occ.level += 1; t.occ.moved = mergedMoved;
       logMsg("Merged on purchase: this is now a " + faction("player").units[t.occ.level].toLowerCase() + " (strength " + t.occ.level + "). " +
@@ -185,8 +185,8 @@ function placeBought(k) {
     S.lastPlaced = k;
   }
   S.buy = null; S.sel = k;
-  // Главное исправление: купленный юнит, который ещё может ходить,
-  // сразу становится выбранным, иначе следующий щелчок уходил впустую.
+  // Key fix: a bought unit that can still move
+  // becomes selected right away, otherwise the next click was wasted.
   S.selUnit = placedUnitKey;
   renderAll();
 }
@@ -213,4 +213,3 @@ function onTileClick(k) {
   else S.selUnit = null;
   renderAll();
 }
-

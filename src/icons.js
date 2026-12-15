@@ -1,5 +1,5 @@
 "use strict";
-/* ================= Иконки (SVG) ================= */
+/* ================= Icons (SVG) ================= */
 function pipsSVG(level, x, y, color) {
   var s = "";
   for (var i = 0; i < level; i++)
@@ -145,4 +145,3 @@ function pieceSVG(occ, owner) {
   if (occ.kind === "stump") return stumpSVG();
   return "";
 }
-

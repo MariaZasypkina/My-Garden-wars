@@ -1,5 +1,5 @@
 "use strict";
-/* ================= Отмена ================= */
+/* ================= Undo ================= */
 function snapshot() {
   var tiles = [];
   S.tiles.forEach(function (t, k) {
@@ -7,8 +7,8 @@ function snapshot() {
   });
   return JSON.stringify({
     tiles: tiles,
-    // Казна привязана к составу территории (набору клеток), а не к столице:
-    // захват столицы меняет столицу территории, и привязка к ней теряла деньги.
+    // The treasury is tied to the territory's composition (set of hexes), not to the capital:
+    // capturing a capital changes the territory's capital, and tying to it lost money.
     money: S.terrs.map(function (t) { return [t.owner, t.hexes.slice().sort().join(";"), t.money]; }),
     turn: S.turn,
     log: S.log.slice(0, 12)
@@ -26,16 +26,16 @@ function undo() {
     t.owner = row[1]; t.occ = row[2]; t.weed = row[3];
   });
   computeTerrs();
-  // Деньги возвращаются территории с тем же составом клеток: после захвата
-  // столицы её положение могло смениться, поэтому столица не ключ.
+  // Money returns to the territory with the same set of hexes: after a capital capture
+  // its position may have changed, so the capital is not the key.
   snap.money.forEach(function (m) {
     S.terrs.forEach(function (terr) {
       if (terr.owner === m[0] && terr.hexes.slice().sort().join(";") === m[1]) terr.money = m[2];
     });
   });
-  // Столицы тоже возвращаются на клетки из снимка, а не выбираются заново:
-  // иначе у жертвы столицей оставался бы гекс остатка территории, а не
-  // захваченный замок, и его казна при отмене терялась.
+  // Capitals also return to the hexes from the snapshot instead of being chosen anew:
+  // otherwise the victim's capital would remain a hex of the territory remnant instead of
+  // the captured lair, and its treasury would be lost on undo.
   var capWanted = {};
   snap.tiles.forEach(function (row) { if (row[4]) capWanted[row[0]] = true; });
   S.tiles.forEach(function (t) { t.capital = false; });
@@ -50,4 +50,3 @@ function undo() {
   S.sel = null; S.selUnit = null; S.buy = null; S.lastPlaced = null;
   renderAll();
 }
-

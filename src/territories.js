@@ -1,8 +1,8 @@
 "use strict";
-/* ================= Территории =================
-   Территория: связный набор клеток одного хозяина.
-   У территории из 2+ клеток есть логово (столица) и своя казна.
-   Одиночная клетка территорией не является: логова и казны нет. */
+/* ================= Territories =================
+   A territory is a connected set of hexes belonging to one owner.
+   A territory of 2+ hexes has a lair (capital) and its own treasury.
+   A single hex is not a territory: it has no lair and no treasury. */
 function computeTerrs() {
   var old = S.terrs || [];
   var capitalPref = S.capitalPreference || null;
@@ -22,9 +22,9 @@ function computeTerrs() {
     }
     comps.push({ owner: owner, hexes: hexes, set: new Set(hexes), money: 0, capital: null, orphan: hexes.length < 2 });
   });
-  // Деньги: каждая старая территория раздаёт свою казну новым территориям
-  // того же хозяина пропорционально числу общих клеток (слияние = сумма,
-  // разрезание = пропорциональное деление). Доля одиночных клеток теряется.
+  // Money: each old territory distributes its treasury to new territories
+  // of the same owner in proportion to the number of shared hexes (merging = sum,
+  // splitting = proportional division). The share of single hexes is lost.
   old.forEach(function (ot) {
     if (!ot.money || ot.orphan) return;
     var targets = [];
@@ -44,15 +44,15 @@ function computeTerrs() {
     targets.forEach(function (t) { t.c.money += t.share; });
   });
   comps.forEach(function (c) { if (c.orphan) c.money = 0; });
-  // Логова: сохранить старое, если оно внутри, иначе самый "внутренний"
-  // гекс территории. На клетке столицы никто не стоит и сорняки не растут,
-  // поэтому столицей может быть только пустая клетка без сорняка.
+  // Lairs: keep the old one if it is inside, otherwise pick the most "inner"
+  // hex of the territory. Nobody stands on a capital hex and no weeds grow there,
+  // so only an empty hex without a weed can be a capital.
   comps.forEach(function (c) {
-    S.tiles.forEach(function (t) { /* сброс ниже по факту назначения */ });
+    S.tiles.forEach(function (t) { /* reset below when actually assigned */ });
     if (c.orphan) return;
     function capitalFree(h) { var t = tile(h); return !!t && !t.occ && !t.weed; }
-    // При объединении территорий захватом столицей остаётся столица той
-    // территории, откуда пришёл юнит, соединивший территории.
+    // When territories merge through a capture, the capital remains the capital of
+    // the territory the joining unit came from.
     if (capitalPref && capitalPref.owner === c.owner && c.set.has(capitalPref.capital) && capitalFree(capitalPref.capital)) {
       c.capital = capitalPref.capital; return;
     }
@@ -68,12 +68,12 @@ function computeTerrs() {
     var cx = 0, cy = 0;
     c.hexes.forEach(function (h) { var p = parseKey(h); cx += p[0]; cy += p[1]; });
     cx /= c.hexes.length; cy /= c.hexes.length;
-    // Сначала пустые клетки без сорняка; если таких нет, пустые с сорняком
-    // (сорняк на новой столице сразу убирается ниже); дальше клетки с
-    // пеньком (на пеньке никто не стоит); занятые юнитом клетки только в
-    // последнюю очередь, если свободной клетки не нашлось вовсе. Как только
-    // в такой территории освободится клетка, столица при следующем же
-    // пересчёте территорий переедет на неё.
+    // First, empty hexes without a weed; if there are none, empty hexes with a weed
+    // (the weed on the new capital is removed below); next, hexes with
+    // a stump (nobody stands on a stump); hexes occupied by a unit only as
+    // a last resort, if no free hex was found at all. As soon as
+    // a hex in such a territory becomes free, the capital will move to it
+    // on the next territory recomputation.
     var tiers = [
       c.hexes.filter(function (h) { var t = tile(h); return !t.occ && !t.weed; }),
       c.hexes.filter(function (h) { return !tile(h).occ; }),
@@ -91,8 +91,8 @@ function computeTerrs() {
       });
     }
     c.capital = best || c.hexes[0];
-    // На столице сорняки не растут: если столицей стала клетка с сорняком,
-    // сорняк на ней убирается.
+    // No weeds grow on a capital: if a hex with a weed became the capital,
+    // the weed on it is removed.
     if (c.capital && tile(c.capital).weed) tile(c.capital).weed = null;
   });
   S.tiles.forEach(function (t) { t.capital = false; t.terr = -1; });
@@ -121,8 +121,8 @@ function terrWages(terr) {
   return n;
 }
 
-/* Защита клетки: максимум из силы юнита, пугала (2), логова (1), пенька (1)
-   на самой клетке и на соседних клетках того же хозяина. */
+/* Hex defense: the maximum of unit strength, scarecrow (2), lair (1), stump (1)
+   on the hex itself and on neighboring hexes of the same owner. */
 function defense(k) {
   var t = tile(k); if (!t || t.outside || t.blocked) return 0;
   var best = 0;
@@ -140,4 +140,3 @@ function defense(k) {
   neighbors(k).forEach(function (n) { if (tile(n).owner === t.owner) consider(n); });
   return best;
 }
-

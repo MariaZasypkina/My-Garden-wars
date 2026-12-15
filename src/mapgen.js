@@ -1,5 +1,5 @@
 "use strict";
-/* ================= Генерация карты ================= */
+/* ================= Map generation ================= */
 function growCluster(seed, size, banned) {
   var owned = new Set([seed]), frontier = neighbors(seed).filter(function (k) { return !banned.has(k); });
   while (owned.size < size && frontier.length) {
@@ -51,11 +51,11 @@ function newGame(diffName) {
     log: [], lastPlaced: null, undoStack: [], capitalPreference: null, order: null
   };
 
-  // Форма поля: каждый раз новый неровный контур, а не прямоугольник.
+  // Board shape: a fresh uneven outline each time, not a rectangle.
   var totalCells = COLS * ROWS;
   var shape = randomBlob(Math.round(totalCells * 0.88));
-  // Лужи: 2-3 скопления по 1-3 клетки. Валуны: 3-4 одиночные клетки.
-  // Это непроходимые клетки: их нельзя захватить, занять или пройти сквозь них.
+  // Puddles: 2-3 clusters of 1-3 hexes. Boulders: 3-4 single hexes.
+  // These are impassable hexes: they cannot be captured, occupied, or passed through.
   var blockedMap = {};
   var shapeArr = shuffle(Array.from(shape));
   var puddleClusters = 2 + rnd(2);
@@ -73,8 +73,8 @@ function newGame(diffName) {
     if (idxB >= shapeArr.length) break;
     blockedMap[shapeArr[idxB++]] = "rock";
   }
-  // Игровые клетки должны остаться одним связным участком, иначе часть
-  // сада окажется отрезана лужей и туда никто не сможет дойти.
+  // Playable hexes must remain a single connected area, otherwise part
+  // of the garden would be cut off by a puddle and nobody could reach it.
   var playableSet = new Set();
   shape.forEach(function (k) { if (!blockedMap[k]) playableSet.add(k); });
   playableSet = largestComponent(playableSet);
@@ -84,9 +84,9 @@ function newGame(diffName) {
     else { t.outside = true; t.blocked = null; }
   });
 
-  // Весь сад поделён между пятью участниками: по три территории 5, 4 и 4 клетки.
-  // Порядок рассеивания случаен: раньше еноты всегда расселялись четвёртыми,
-  // когда свободного места уже меньше, и от этого могли вылетать первыми.
+  // The whole garden is divided among five sides: three territories each of 5, 4 and 4 hexes.
+  // Seeding order is random: previously raccoons were always seeded fourth,
+  // when there was already less free space, and could be eliminated first because of that.
   var sizes = [5, 4, 4];
   shuffle(FACTIONS.slice()).forEach(function (f) {
     sizes.forEach(function (size) {
@@ -109,7 +109,7 @@ function newGame(diffName) {
       if (placed) placed.forEach(function (k) { tiles.get(k).owner = f.id; });
     });
   });
-  // Оставшиеся ничейные игровые клетки раздать соседям, нейтральных клеток в Slay нет.
+  // Give remaining unclaimed playable hexes to neighbors; Slay has no neutral hexes.
   var guard = 0, left = true;
   while (left && guard++ < 30) {
     left = false;
@@ -120,19 +120,19 @@ function newGame(diffName) {
       if (ns.length) t.owner = tiles.get(ns[rnd(ns.length)]).owner;
     });
   }
-  // Изолированные остатки не достаются автоматически последней фракции.
+  // Isolated leftovers do not automatically go to the last faction.
   tiles.forEach(function (t) { if (!t.owner && !t.outside && !t.blocked) t.owner = FACTIONS[rnd(FACTIONS.length)].id; });
 
   computeTerrs();
   S.terrs.forEach(function (terr) {
     if (terr.orphan) return;
-    // Казна зависит от размера именно этой территории: 5 монет за клетку.
-    // У самой маленькой территории (2 клетки) выходит 10 монет, как раз на
-    // одного садовника, у территории из 3 клеток 15, из 4 клеток 20 и т.д.
+    // The treasury depends on the size of this specific territory: 5 coins per hex.
+    // The smallest territory (2 hexes) gets 10 coins, just enough for
+    // one gardener; a 3-hex territory gets 15, a 4-hex one 20, etc.
     terr.money = START_PER_CELL * terr.hexes.length;
   });
-  // Юнитов в начале не выдают никому: садовники и вредители только покупаются.
-  // Начальные сорняки: примерно 1/16 игровых клеток, как деревья в Slay.
+  // No units are handed out at the start to anyone: gardeners and pests are only bought.
+  // Starting weeds: about 1/16 of playable hexes, like trees in Slay.
   var all = Array.from(tiles.keys()).filter(function (k) { var t = tiles.get(k); return !t.outside && !t.blocked; });
   shuffle(all);
   var weedCount = Math.round(all.length / 16);
@@ -142,12 +142,12 @@ function newGame(diffName) {
     wt.weed = isEdge(all[i]) && Math.random() < 0.5 ? "oduv" : "pyrei";
     weedCount--;
   }
-  // Выбрать свою первую территорию для покупок.
+  // Select your first territory for purchases.
   var mine = terrsOf("player").filter(function (t) { return !t.orphan; });
   if (mine.length) S.sel = mine[0].capital;
 
-  // Случайный порядок ходов выбирается один раз, на всю игру: вредители,
-  // которым выпало ходить раньше игрока, делают свой первый ход сразу, до игрока.
+  // The random turn order is chosen once, for the whole game: pests
+  // whose turn comes before the player's make their first move right away, before the player.
   S.order = shuffle(FACTIONS.map(function (f) { return f.id; }));
   var pIdx0 = S.order.indexOf("player");
   S.order.slice(0, pIdx0).forEach(function (fid) {
@@ -160,4 +160,3 @@ function newGame(diffName) {
   pushUndo();
   renderAll();
 }
-

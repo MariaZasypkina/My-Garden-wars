@@ -1,19 +1,19 @@
 "use strict";
-/* ================= Начало хода стороны =================
-   По Slay: пеньки становятся сорняками, сорняки растут, территория
-   получает доход и платит жалованье. Не хватило монет: банкротство,
-   все юниты территории погибают и становятся пеньками, казна ноль. */
+/* ================= Start of a side's turn =================
+   Per Slay: stumps become weeds, weeds grow, a territory
+   receives income and pays wages. Not enough coins: bankruptcy,
+   all units of the territory die and become stumps, treasury is zero. */
 function startTurn(owner) {
   var isPlayer = owner === "player";
-  // 1) Пеньки на клетках этой стороны становятся сорняками.
-  // На столице сорняки не растут, поэтому пенёк на ней сорняком не становится.
+  // 1) Stumps on this side's hexes become weeds.
+  // No weeds grow on a capital, so a stump on it does not become a weed.
   S.tiles.forEach(function (t, k) {
     if (t.owner === owner && t.occ && t.occ.kind === "stump" && !t.capital) {
       t.occ = null;
       t.weed = isEdge(k) && neighbors(k).some(function (n) { return tile(n).weed === "oduv"; }) ? "oduv" : "pyrei";
     }
   });
-  // 2) Рост сорняков на территориях этой стороны.
+  // 2) Weed growth on this side's territories.
   terrsOf(owner).forEach(function (terr) {
     terr.hexes.forEach(function (h) {
       var t = tile(h);
@@ -27,11 +27,11 @@ function startTurn(owner) {
       else if (isEdge(h) && oduv >= 1 && Math.random() < 0.5) t.weed = "oduv";
     });
   });
-  // 3) Доход и жалованье по каждой территории отдельно.
+  // 3) Income and wages for each territory separately.
   var totInc = 0, totWages = 0;
   terrsOf(owner).forEach(function (terr) {
     if (terr.orphan) {
-      // Одиночная клетка без казны: её юнит погибает от нехватки жалованья.
+      // A single hex with no treasury: its unit dies from unpaid wages.
       var h = terr.hexes[0], t = tile(h);
       if (t.occ && t.occ.kind === "unit") {
         t.occ = { kind: "stump" };
@@ -57,16 +57,16 @@ function startTurn(owner) {
   });
   if (isPlayer && totInc + totWages > 0)
     logMsg("Turn start: your territories earned +" + totInc + ", wages −" + totWages + ".");
-  // 4) Юниты снова могут действовать.
+  // 4) Units can act again.
   S.tiles.forEach(function (t) {
     if (t.owner === owner && t.occ && t.occ.kind === "unit") t.occ.moved = false;
   });
 }
-/* ================= Конец хода и порядок ходов =================
-   Порядок всех пяти сторон выбирается случайно один раз, в начале игры,
-   и дальше не меняется. Вредители после игрока в порядке ходят сразу
-   после нажатия «Завершить ход», вредители перед игроком ходят до
-   начала хода игрока в следующем раунде, в том же порядке. */
+/* ================= End of turn and turn order =================
+   The order of all five sides is chosen at random once, at the start of the game,
+   and does not change afterwards. Pests after the player in the order move right
+   after "End turn" is pressed; pests before the player move before
+   the player's turn starts in the next round, in the same order. */
 function orderText() {
   if (!S || !S.order) return "";
   return S.order.map(function (id) { return id === "player" ? "You" : faction(id).plural; }).join(" → ");
@@ -132,4 +132,3 @@ function showOverlay(title, text) {
   document.getElementById("ovText").textContent = text;
   document.getElementById("overlay").classList.add("show");
 }
-

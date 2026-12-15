@@ -1,11 +1,11 @@
 "use strict";
-/* ================= Сохранение партии (только PWA-версия) =================
-   Этот файл есть только в репозитории, в Muse Space его нет: статическая
-   страница не может хранить состояние, а установленное веб-приложение
-   может. Партия пишется в localStorage после каждого изменения и
-   восстанавливается при загрузке, поэтому закрытие и повторное открытие
-   приложения не сбрасывает игру. Все обращения к хранилищу в try/catch:
-   недоступное хранилище никогда не должно ломать игру. */
+/* ================= Saving the game (PWA version only) =================
+   This file exists only in the repository, not in the Muse Space: a static
+   page cannot store state, but an installed web app can. The game is
+   written to localStorage after every change and restored on load, so
+   closing and reopening the app does not reset the game. All storage
+   access is wrapped in try/catch: unavailable storage must never break
+   the game. */
 (function () {
   var KEY = "garden-wars-save-v1";
   var FACTION_IDS = FACTIONS.map(function (f) { return f.id; });
@@ -36,10 +36,10 @@
 
   function saveNow() {
     try {
-      if (!S || S.busy) return; // во время хода вредителей не сохраняем
+      if (!S || S.busy) return; // never save during the pests' turn
       if (S.over) { localStorage.removeItem(KEY); return; }
       localStorage.setItem(KEY, JSON.stringify(serialize()));
-    } catch (e) { /* хранилище недоступно: игра продолжается без сохранения */ }
+    } catch (e) { /* storage unavailable: the game continues without saving */ }
   }
 
   function validOcc(o) {
@@ -81,8 +81,8 @@
       t.outside = !!row[5];
       t.blocked = row[6];
     }
-    // Игрок и хотя бы один вредитель должны быть на поле, иначе партия
-    // уже закончена или сохранение битое.
+    // The player and at least one pest must be on the board, otherwise the
+    // game is already over or the save is corrupt.
     var counts = {};
     tiles.forEach(function (t) { if (t.owner) counts[t.owner] = (counts[t.owner] || 0) + 1; });
     if (!counts.player) return false;
@@ -113,8 +113,8 @@
       capitalPreference: null, order: data.order.slice()
     };
     computeTerrs();
-    // Казна и столицы возвращаются точно как в сохранении, тем же способом,
-    // что и при отмене хода: казна по составу территории, столица по клетке.
+    // Treasuries and capitals come back exactly as saved, the same way as
+    // with undo: treasury by territory composition, capital by hex.
     var moneyByHexes = {};
     oldTerrs.forEach(function (t) {
       moneyByHexes[t.owner + "|" + t.hexes.slice().sort().join(";")] = t.money;
@@ -131,7 +131,7 @@
       if (want) terr.capital = want;
       if (terr.capital) tile(terr.capital).capital = true;
     });
-    // Выбор восстанавливаем, только если он всё ещё осмыслен.
+    // Restore the selection only if it still makes sense.
     if (data.sel && tile(data.sel)) S.sel = data.sel;
     if (data.selUnit && tile(data.selUnit)) {
       var su = tile(data.selUnit);
@@ -142,8 +142,8 @@
     return true;
   }
 
-  // main.js уже запустил новую партию; если есть валидное сохранение,
-  // заменяем её сохранённой. Битое или законченное сохранение выбрасываем.
+  // main.js has already started a new game; if a valid save exists,
+  // replace it with the saved one. A corrupt or finished save is discarded.
   var restored = false;
   try {
     var raw = localStorage.getItem(KEY);
@@ -152,19 +152,19 @@
       if (!restored) localStorage.removeItem(KEY);
     }
   } catch (e) {
-    try { localStorage.removeItem(KEY); } catch (e2) { /* ничего страшного */ }
+    try { localStorage.removeItem(KEY); } catch (e2) { /* no big deal */ }
   }
 
-  // Кнопки сложности должны показывать сложность текущей партии.
+  // The difficulty buttons should show the current game's difficulty.
   try {
     document.querySelectorAll("#diffSeg button").forEach(function (b) {
       b.classList.toggle("on", b.getAttribute("data-diff") === S.diff);
     });
-  } catch (e) { /* косметика, не критично */ }
+  } catch (e) { /* cosmetic, not critical */ }
 
-  // Сохраняем после каждого перерендера: все изменения состояния в игре
-  // заканчиваются renderAll, а новая партия (кнопка New garden, Play again)
-  // перезаписывает сохранение свежей партией.
+  // Save after every re-render: every state change in the game ends with
+  // renderAll, and a new game (the New garden and Play again buttons)
+  // overwrites the save with the fresh game.
   var origRenderAll = renderAll;
   renderAll = function () {
     origRenderAll();
@@ -175,8 +175,8 @@
       if (document.visibilityState === "hidden") saveNow();
     });
     window.addEventListener("pagehide", saveNow);
-  } catch (e) { /* не критично */ }
+  } catch (e) { /* not critical */ }
 
   if (restored) renderAll();
-  else saveNow(); // свежая партия тоже сохраняется: закрыл и открыл, сад тот же
+  else saveNow(); // a fresh game is saved too: close and reopen, same garden
 })();
