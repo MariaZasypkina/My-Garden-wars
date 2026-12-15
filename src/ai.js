@@ -88,7 +88,7 @@ function aiTerrAction(terr, diff, repositioned) {
     }
   }
   // 4) Scarecrow on a border hex, if there is money to spare.
-  if (!terr.orphan && terr.money >= SCARECROW_COST + 15 && terr.hexes.length >= 5) {
+  if (!terr.orphan && terr.money >= SCARECROW_COST + 15 && terr.hexes.length >= 4) {
     var hasScare = terr.hexes.some(function (h) { var o = tile(h).occ; return o && o.kind === "scarecrow"; });
     if (!hasScare) {
       var spot2 = null;

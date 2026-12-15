@@ -138,17 +138,31 @@ test("garden generation: division, treasury, connectivity, shape", () => {
 
 test("fair deal: every side starts with the same number of hexes", () => {
   // Pests scheduled before the player take their first turn during
-  // generation and may capture hexes, so use a seed where the player
+  // generation and may capture hexes, so use seeds where the player
   // moves first: the counts then show the deal itself.
-  let dealt = null;
-  for (let seed = 1; seed <= 100 && !dealt; seed++) {
+  let games = 0, smallTerr = 0, totalTerr = 0;
+  for (let seed = 1; seed <= 200 && games < 8; seed++) {
     freshGame(seed);
-    if (S().order[0] === "player") dealt = seed;
+    if (S().order[0] !== "player") continue;
+    games++;
+    const counts = ctx.FACTIONS.map((f) => ctx.tilesOf(f.id).length);
+    counts.forEach((n, i) => eq(n, counts[0], "hexes dealt to " + ctx.FACTIONS[i].id));
+    ok(counts[0] > 20, "the field is big: " + counts[0] + " hexes per side");
+    // Starting scatter: territories are seeded as clusters of 2 to 4 hexes.
+    // The leftover fill can still bridge neighbouring clusters of one side
+    // into a larger territory, so this asserts the bulk of the scatter,
+    // not every single territory. Orphan singles are ignored.
+    for (const f of ctx.FACTIONS) {
+      for (const terr of ctx.terrsOf(f.id)) {
+        if (terr.orphan) continue;
+        totalTerr++;
+        if (terr.hexes.length >= 2 && terr.hexes.length <= 4) smallTerr++;
+      }
+    }
   }
-  ok(dealt, "found a seed where the player moves first");
-  const counts = ctx.FACTIONS.map((f) => ctx.tilesOf(f.id).length);
-  counts.forEach((n, i) => eq(n, counts[0], "hexes dealt to " + ctx.FACTIONS[i].id));
-  ok(counts[0] > 20, "the field is big: " + counts[0] + " hexes per side");
+  eq(games, 8, "found enough seeds where the player moves first");
+  ok(smallTerr / totalTerr >= 0.6,
+     "most starting territories are small (2-4 hexes): " + smallTerr + " of " + totalTerr);
 });
 
 test("a bought unit is immediately selected and can move", () => {
@@ -168,9 +182,17 @@ test("a bought unit is immediately selected and can move", () => {
 });
 
 test("merging keeps the move if neither unit has moved", () => {
-  freshGame(777);
-  const terr = playerTerr();
-  const free = () => terr.hexes.filter((h) => { const t = tile(h); return !t.occ && !t.weed && !t.capital; });
+  // Starting territories are small (2-4 hexes), so search for a game with
+  // a player territory that has at least three free hexes: two for the
+  // first merge and one more for the second case.
+  let terr = null;
+  const freeOf = (t) => t.hexes.filter((h) => { const x = tile(h); return !x.occ && !x.weed && !x.capital; });
+  for (let seed = 1; seed <= 200 && !terr; seed++) {
+    freshGame(seed);
+    terr = ctx.terrsOf("player").find((t) => !t.orphan && freeOf(t).length >= 3) || null;
+  }
+  ok(terr, "found a player territory with three free hexes");
+  const free = () => freeOf(terr);
   ok(free().length >= 2, "two empty hexes are needed");
   const [a, b] = free();
   tile(a).occ = { kind: "unit", level: 1, moved: false };

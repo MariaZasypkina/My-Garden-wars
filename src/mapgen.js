@@ -102,41 +102,81 @@ function newGame(diffName) {
 
   // Fair deal: every side gets exactly the same number of hexes, no exceptions.
   // The playable count was trimmed above to a multiple of five, and the deal
-  // never gives a side more than its share. First, three territories per side
-  // are seeded as clusters; then every leftover hex goes to a side that is
-  // still short of its share, preferably a neighboring one. A leftover hex
-  // whose neighbors are all full is dealt as a scattered single hex wherever
-  // it lies: an uneven deal is worse than a scattered hex.
-  // Seeding order is random: previously raccoons were always seeded fourth,
-  // when there was already less free space, and could be eliminated first because of that.
+  // never gives a side more than its share. First, many small territories per
+  // side are seeded as clusters of 2 to 4 hexes, mostly 3 or 4, scattered
+  // across the garden so that a side's own territories do not touch each
+  // other: the opening game is about joining them up cleverly. Then every
+  // leftover hex goes to a side that is still short of its share, preferably
+  // a neighboring one. A leftover hex whose neighbors are all full is dealt
+  // as a scattered single hex wherever it lies: an uneven deal is worse
+  // than a scattered hex.
+  // Seeding order is random and interleaved: factions take turns placing one
+  // small cluster at a time, so no faction is always seeded last, when there
+  // was already less free space, and eliminated first because of that.
   var perSide = Math.floor(playableSet.size / FACTIONS.length);
   var dealt = {};
   FACTIONS.forEach(function (f) { dealt[f.id] = 0; });
   function deal(k, fid) { var t = tiles.get(k); if (t && !t.owner) { t.owner = fid; dealt[fid]++; } }
-  var terrBase = Math.floor(perSide / 3), terrRem = perSide - terrBase * 3;
-  var sizes = [terrBase + (terrRem > 0 ? 1 : 0), terrBase + (terrRem > 1 ? 1 : 0), terrBase];
-  shuffle(FACTIONS.slice()).forEach(function (f) {
-    sizes.forEach(function (size) {
-      var want = Math.min(size, perSide - dealt[f.id]);
-      if (want < 2) return;
-      var tries = 0, placed = null;
-      while (!placed && tries++ < 300) {
-        var sk = key(rnd(COLS), rnd(ROWS));
-        var skt = tiles.get(sk);
-        if (!skt || skt.outside || skt.blocked || skt.owner) continue;
-        var banned = new Set();
-        tiles.forEach(function (t, k) {
-          if (t.outside || t.blocked || t.owner) {
-            banned.add(k);
-            if (t.owner === f.id) neighbors(k).forEach(function (n) { banned.add(n); });
-          }
-        });
-        if (banned.has(sk)) continue;
-        var cl = growCluster(sk, want, banned);
-        if (cl.size >= Math.min(want, 4)) placed = cl;
+  // Cluster sizes for one side: each 2 to 4, mostly 3 or 4, summing exactly
+  // to perSide. A size of 5 or more is never used.
+  function makeClusterSizes(total) {
+    var sizes = [], rest = total;
+    while (rest > 0) {
+      if (rest <= 4) { sizes.push(rest); break; }
+      if (rest === 5) { sizes.push(3); rest -= 3; continue; }
+      if (rest === 6) { sizes.push(3); rest -= 3; continue; }
+      var roll = Math.random();
+      var pick = roll < 0.55 ? 4 : roll < 0.92 ? 3 : 2;
+      if (rest - pick === 1) pick -= 1;
+      if (rest - pick === 5 && pick === 2) pick = 3;
+      sizes.push(pick); rest -= pick;
+    }
+    return shuffle(sizes);
+  }
+  function tryPlaceCluster(fid, want) {
+    want = Math.min(want, perSide - dealt[fid]);
+    if (want < 2) return false;
+    var banned = new Set();
+    tiles.forEach(function (t, k) {
+      if (t.outside || t.blocked || t.owner) {
+        banned.add(k);
+        if (t.owner === fid) neighbors(k).forEach(function (n) { banned.add(n); });
       }
-      if (placed) placed.forEach(function (k) { if (dealt[f.id] < perSide) deal(k, f.id); });
     });
+    var tries = 0, placed = null;
+    while (!placed && tries++ < 400) {
+      var sk = key(rnd(COLS), rnd(ROWS));
+      var skt = tiles.get(sk);
+      if (!skt || skt.outside || skt.blocked || skt.owner) continue;
+      if (banned.has(sk)) continue;
+      var cl = growCluster(sk, want, banned);
+      if (cl.size >= want) placed = cl;
+    }
+    if (!placed) return false;
+    placed.forEach(function (k) { if (dealt[fid] < perSide) deal(k, fid); });
+    return true;
+  }
+  var sizesByFaction = {};
+  var maxClusters = 0;
+  FACTIONS.forEach(function (f) {
+    sizesByFaction[f.id] = makeClusterSizes(perSide);
+    if (sizesByFaction[f.id].length > maxClusters) maxClusters = sizesByFaction[f.id].length;
+  });
+  var seedOrder = shuffle(FACTIONS.slice());
+  for (var ci2 = 0; ci2 < maxClusters; ci2++) {
+    seedOrder.forEach(function (f) {
+      var size = sizesByFaction[f.id][ci2];
+      if (size) tryPlaceCluster(f.id, size);
+    });
+  }
+  // Second seeding pass: any side still short because a cluster could not be
+  // placed gets more attempts with smaller clusters before the leftover fill
+  // below is allowed to merge hexes into neighbouring territories.
+  seedOrder.forEach(function (f) {
+    var guard = 0;
+    while (perSide - dealt[f.id] >= 2 && guard++ < 12) {
+      if (!tryPlaceCluster(f.id, Math.min(4, perSide - dealt[f.id]))) break;
+    }
   });
   // Fill every side up to its exact share with the leftover hexes: a hex goes
   // to a neighboring side that is still short, the shortest one first.
@@ -208,7 +248,7 @@ function newGame(diffName) {
   checkEnd();
 
   logMsg("Turn order: " + orderText() + ". It was drawn at random once and stays the same all game.", "good");
-  logMsg("The garden is split evenly between you and four pests: everyone starts with exactly the same number of hexes, " + perSide + " each, even if a few of them end up as scattered single hexes. A territory's gold depends on its size: 5 coins per hex, so the smallest two-hex territory starts with 10, just enough for one gardener. No gardeners are handed out at the start; they are bought. Puddles and boulders are impassable and cannot be captured. Good luck!", "good");
+  logMsg("The garden is split evenly between you and four pests: everyone starts with exactly the same number of hexes, " + perSide + " each, dealt as many small scattered territories of 2 to 4 hexes that do not touch their own side's other territories, even if a few leftover hexes end up as scattered singles. Join yours up cleverly before the pests join theirs. A territory's gold depends on its size: 5 coins per hex, so the smallest two-hex territory starts with 10, just enough for one gardener. No gardeners are handed out at the start; they are bought. Puddles and boulders are impassable and cannot be captured. Good luck!", "good");
   pushUndo();
   renderAll();
 }
