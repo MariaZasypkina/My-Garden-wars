@@ -140,29 +140,42 @@ test("fair deal: every side starts with the same number of hexes", () => {
   // Pests scheduled before the player take their first turn during
   // generation and may capture hexes, so use seeds where the player
   // moves first: the counts then show the deal itself.
-  let games = 0, smallTerr = 0, totalTerr = 0;
-  for (let seed = 1; seed <= 200 && games < 8; seed++) {
+  // Measured over 387 player-first games (seeds 1..2000): the deal is
+  // always exactly equal, 27-30 hexes per side, about 9.5 starting
+  // territories per side, and 99.95% of non-orphan starting territories
+  // are 2-4 hexes. A territory over 4 hexes is rare overflow, not the
+  // norm: 7 of 18277 territories (0.04%), in 7 of 387 games (1.8%),
+  // largest 9. So no absolute 4-hex cap is asserted here, only that
+  // overflow stays rare.
+  let games = 0, smallTerr = 0, nonOrphanTerr = 0, totalTerr = 0, over4Terr = 0;
+  for (let seed = 1; seed <= 400 && games < 20; seed++) {
     freshGame(seed);
     if (S().order[0] !== "player") continue;
     games++;
     const counts = ctx.FACTIONS.map((f) => ctx.tilesOf(f.id).length);
     counts.forEach((n, i) => eq(n, counts[0], "hexes dealt to " + ctx.FACTIONS[i].id));
-    ok(counts[0] > 20, "the field is big: " + counts[0] + " hexes per side");
-    // Starting scatter: territories are seeded as clusters of 2 to 4 hexes.
-    // The leftover fill can still bridge neighbouring clusters of one side
-    // into a larger territory, so this asserts the bulk of the scatter,
-    // not every single territory. Orphan singles are ignored.
+    ok(counts[0] >= 25, "the field is big: " + counts[0] + " hexes per side");
+    // Starting scatter: many small territories of 2 to 4 hexes, plus
+    // scattered orphan singles where the shape leaves odd hexes over.
     for (const f of ctx.FACTIONS) {
-      for (const terr of ctx.terrsOf(f.id)) {
-        if (terr.orphan) continue;
+      const terrs = ctx.terrsOf(f.id);
+      ok(terrs.length >= 7,
+         f.id + " starts scattered into many small territories: " + terrs.length);
+      for (const terr of terrs) {
         totalTerr++;
-        if (terr.hexes.length >= 2 && terr.hexes.length <= 4) smallTerr++;
+        if (terr.hexes.length >= 2) {
+          nonOrphanTerr++;
+          if (terr.hexes.length <= 4) smallTerr++;
+        }
+        if (terr.hexes.length > 4) over4Terr++;
       }
     }
   }
-  eq(games, 8, "found enough seeds where the player moves first");
-  ok(smallTerr / totalTerr >= 0.6,
-     "most starting territories are small (2-4 hexes): " + smallTerr + " of " + totalTerr);
+  eq(games, 20, "found enough seeds where the player moves first");
+  ok(smallTerr / nonOrphanTerr >= 0.98,
+     "nearly all starting territories are small (2-4 hexes): " + smallTerr + " of " + nonOrphanTerr);
+  ok(over4Terr / totalTerr <= 0.01,
+     "territories over 4 hexes are rare overflow: " + over4Terr + " of " + totalTerr);
 });
 
 test("a bought unit is immediately selected and can move", () => {

@@ -106,19 +106,27 @@ function newGame(diffName) {
   // side are seeded as clusters of 2 to 4 hexes, mostly 3 or 4, scattered
   // across the garden so that a side's own territories do not touch each
   // other: the opening game is about joining them up cleverly. Then every
-  // leftover hex goes to a side that is still short of its share, preferably
-  // a neighboring one. A leftover hex whose neighbors are all full is dealt
-  // as a scattered single hex wherever it lies: an uneven deal is worse
+  // leftover hex goes to a side that is still short of its share, under the
+  // same four-hex cap: it may join a neighboring territory only if the
+  // joined territory stays within four hexes, and otherwise it is dealt as
+  // a scattered single hex wherever it lies: an uneven deal is worse
   // than a scattered hex.
   // Seeding order is random and interleaved: factions take turns placing one
   // small cluster at a time, so no faction is always seeded last, when there
   // was already less free space, and eliminated first because of that.
   var perSide = Math.floor(playableSet.size / FACTIONS.length);
+  // The seeded clusters deliberately sum to a few hexes less than the full
+  // share: clusters that must tile the garden exactly almost never fit at
+  // the tail, because the hexes left over late are the one-hex moats around
+  // territories already placed, fragmented and banned for their own side.
+  // Leaving slack lets every cluster fit, and the fill below deals the
+  // remaining hexes per side under the same four-hex cap.
+  var clusterTarget = Math.max(2, perSide - 4);
   var dealt = {};
   FACTIONS.forEach(function (f) { dealt[f.id] = 0; });
   function deal(k, fid) { var t = tiles.get(k); if (t && !t.owner) { t.owner = fid; dealt[fid]++; } }
   // Cluster sizes for one side: each 2 to 4, mostly 3 or 4, summing exactly
-  // to perSide. A size of 5 or more is never used.
+  // to clusterTarget. A size of 5 or more is never used.
   function makeClusterSizes(total) {
     var sizes = [], rest = total;
     while (rest > 0) {
@@ -133,14 +141,57 @@ function newGame(diffName) {
     }
     return shuffle(sizes);
   }
-  function tryPlaceCluster(fid, want) {
+  // Size of the territory that hex k would belong to if it were given to
+  // fid: 1 plus the sizes of fid's distinct neighboring territories (a
+  // territory touching the hex on two sides is counted once).
+  function mergedSizeIf(k, fid) {
+    var counted = new Set(), total = 1;
+    neighbors(k).forEach(function (n) {
+      var nt = tiles.get(n);
+      if (!nt || nt.owner !== fid || counted.has(n)) return;
+      var stack = [n]; counted.add(n);
+      while (stack.length) {
+        var cur = stack.pop(); total++;
+        neighbors(cur).forEach(function (x) {
+          var xt = tiles.get(x);
+          if (xt && xt.owner === fid && !counted.has(x)) { counted.add(x); stack.push(x); }
+        });
+      }
+    });
+    return total;
+  }
+  // Same measure for a whole grown cluster that has not been dealt yet:
+  // the cluster's own size plus fid's neighboring territories it touches.
+  function clusterMergedSize(cl, fid) {
+    var counted = new Set(), total = cl.size;
+    cl.forEach(function (ck) {
+      neighbors(ck).forEach(function (n) {
+        var nt = tiles.get(n);
+        if (!nt || nt.owner !== fid || counted.has(n)) return;
+        var stack = [n]; counted.add(n);
+        while (stack.length) {
+          var cur = stack.pop(); total++;
+          neighbors(cur).forEach(function (x) {
+            var xt = tiles.get(x);
+            if (xt && xt.owner === fid && !counted.has(x)) { counted.add(x); stack.push(x); }
+          });
+        }
+      });
+    });
+    return total;
+  }
+  function tryPlaceCluster(fid, want, relaxed) {
     want = Math.min(want, perSide - dealt[fid]);
     if (want < 2) return false;
     var banned = new Set();
     tiles.forEach(function (t, k) {
       if (t.outside || t.blocked || t.owner) {
         banned.add(k);
-        if (t.owner === fid) neighbors(k).forEach(function (n) { banned.add(n); });
+        // Strict placement keeps a one-hex moat around this side's own
+        // territories, so its clusters never touch. Relaxed placement drops
+        // the moat but is only accepted when the merged territory stays
+        // within four hexes (checked below).
+        if (t.owner === fid && !relaxed) neighbors(k).forEach(function (n) { banned.add(n); });
       }
     });
     var tries = 0, placed = null;
@@ -150,7 +201,9 @@ function newGame(diffName) {
       if (!skt || skt.outside || skt.blocked || skt.owner) continue;
       if (banned.has(sk)) continue;
       var cl = growCluster(sk, want, banned);
-      if (cl.size >= want) placed = cl;
+      if (cl.size < want) continue;
+      if (relaxed && clusterMergedSize(cl, fid) > 4) continue;
+      placed = cl;
     }
     if (!placed) return false;
     placed.forEach(function (k) { if (dealt[fid] < perSide) deal(k, fid); });
@@ -159,7 +212,7 @@ function newGame(diffName) {
   var sizesByFaction = {};
   var maxClusters = 0;
   FACTIONS.forEach(function (f) {
-    sizesByFaction[f.id] = makeClusterSizes(perSide);
+    sizesByFaction[f.id] = makeClusterSizes(clusterTarget);
     if (sizesByFaction[f.id].length > maxClusters) maxClusters = sizesByFaction[f.id].length;
   });
   var seedOrder = shuffle(FACTIONS.slice());
@@ -170,47 +223,67 @@ function newGame(diffName) {
     });
   }
   // Second seeding pass: any side still short because a cluster could not be
-  // placed gets more attempts with smaller clusters before the leftover fill
-  // below is allowed to merge hexes into neighbouring territories.
+  // placed gets more attempts before the leftover fill below runs: first
+  // with smaller strict clusters (still not touching its own territories),
+  // then with relaxed clusters that may touch its own territory when the
+  // merged territory stays within four hexes. Only what is left after this
+  // pass reaches the fill, so the fill stays small.
   seedOrder.forEach(function (f) {
     var guard = 0;
-    while (perSide - dealt[f.id] >= 2 && guard++ < 12) {
-      if (!tryPlaceCluster(f.id, Math.min(4, perSide - dealt[f.id]))) break;
+    while (clusterTarget - dealt[f.id] >= 2 && guard++ < 40) {
+      var placedAny = false;
+      for (var w1 = Math.min(4, clusterTarget - dealt[f.id]); w1 >= 2 && !placedAny; w1--)
+        placedAny = tryPlaceCluster(f.id, w1, false);
+      for (var w2 = Math.min(4, clusterTarget - dealt[f.id]); w2 >= 2 && !placedAny; w2--)
+        placedAny = tryPlaceCluster(f.id, w2, true);
+      if (!placedAny) break;
     }
   });
-  // Fill every side up to its exact share with the leftover hexes: a hex goes
-  // to a neighboring side that is still short, the shortest one first.
+  // Fill every side up to its exact share with the leftover hexes, under the
+  // same size rule as the seeding: a leftover hex may join a neighboring
+  // territory of a side that is still short only when the joined territory
+  // stays within four hexes, so the fill cannot grow or bridge territories
+  // into big blocks. When no neighboring short side can take the hex within
+  // four, it goes to a short side it does not touch, as a scattered single
+  // hex. Only when every side still short would overflow past four does a
+  // territory grow beyond that, and then by as little as possible: an
+  // uneven deal is still worse than one oversized territory.
   var pending = [];
   tiles.forEach(function (t, k) { if (!t.owner && !t.outside && !t.blocked) pending.push(k); });
   shuffle(pending);
-  var progress = true;
-  while (pending.length && progress) {
-    progress = false;
-    var restPending = [];
-    pending.forEach(function (k) {
-      var candIds = [];
-      neighbors(k).forEach(function (n) {
-        var nt = tiles.get(n);
-        if (nt && nt.owner && dealt[nt.owner] < perSide && candIds.indexOf(nt.owner) < 0) candIds.push(nt.owner);
-      });
-      if (!candIds.length) { restPending.push(k); return; }
-      shuffle(candIds);
-      candIds.sort(function (a, b) { return (perSide - dealt[b]) - (perSide - dealt[a]); });
-      deal(k, candIds[0]);
-      progress = true;
-    });
-    pending = restPending;
-  }
-  // Scattered singles: pockets whose neighbors are all full still go to the
-  // side with the largest shortfall, wherever on the board they lie.
-  pending.forEach(function (k) {
-    var bestId = null, bestDef = 0;
+  // How many sides still short could take hex k without passing four hexes.
+  function fillFeasible(k) {
+    var n = 0;
     FACTIONS.forEach(function (f) {
-      var d = perSide - dealt[f.id];
-      if (d > bestDef) { bestDef = d; bestId = f.id; }
+      if (perSide - dealt[f.id] > 0 && mergedSizeIf(k, f.id) <= 4) n++;
     });
-    if (bestId) deal(k, bestId);
-  });
+    return n;
+  }
+  var fillGuard = 0;
+  while (pending.length && fillGuard++ < 200) {
+    // Most constrained hex first: a hex that few short sides can take
+    // within four hexes is dealt before its options disappear, because
+    // every deal changes what the neighboring hexes can still do.
+    var pickIdx = 0, pickFeas = Infinity;
+    pending.forEach(function (k, i) {
+      var feas = fillFeasible(k);
+      if (feas < pickFeas) { pickFeas = feas; pickIdx = i; }
+    });
+    var fk = pending.splice(pickIdx, 1)[0];
+    var best = null;
+    FACTIONS.forEach(function (f) {
+      var short = perSide - dealt[f.id];
+      if (short <= 0) return;
+      var ms = mergedSizeIf(fk, f.id);
+      // Rank: growing past four hexes is the worst outcome; joining the
+      // side's own small territory beats a scattered single; then the
+      // largest shortfall wins, with a random tiebreak.
+      var score = (ms > 4 ? 1000 + ms : 0) + (ms === 1 ? 10 : 0) - short * 0.01 + Math.random() * 0.001;
+      if (!best || score < best.score) best = { fid: f.id, score: score };
+    });
+    if (!best) { pending.push(fk); break; } // no side is short: cannot happen, totals match
+    deal(fk, best.fid);
+  }
   // Safety net: a playable hex nobody could take leaves the board instead of
   // breaking the equal deal (not expected to happen).
   tiles.forEach(function (t) { if (!t.owner && !t.outside && !t.blocked) t.outside = true; });
