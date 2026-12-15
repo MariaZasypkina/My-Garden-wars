@@ -58,7 +58,7 @@ function newGame(diffName) {
   // These are impassable hexes: they cannot be captured, occupied, or passed through.
   var blockedMap = {};
   var shapeArr = shuffle(Array.from(shape));
-  var puddleClusters = 2 + rnd(2);
+  var puddleClusters = 3 + rnd(2);
   var idxB = 0;
   for (var pc = 0; pc < puddleClusters; pc++) {
     while (idxB < shapeArr.length && blockedMap[shapeArr[idxB]]) idxB++;
@@ -67,7 +67,7 @@ function newGame(diffName) {
     var pCluster = growCluster(pSeed, 2 + rnd(2), new Set(Object.keys(blockedMap)));
     pCluster.forEach(function (k) { if (shape.has(k)) blockedMap[k] = "water"; });
   }
-  var rockCount = 3 + rnd(2);
+  var rockCount = 4 + rnd(2);
   for (var rc = 0; rc < rockCount; rc++) {
     while (idxB < shapeArr.length && blockedMap[shapeArr[idxB]]) idxB++;
     if (idxB >= shapeArr.length) break;
@@ -78,18 +78,47 @@ function newGame(diffName) {
   var playableSet = new Set();
   shape.forEach(function (k) { if (!blockedMap[k]) playableSet.add(k); });
   playableSet = largestComponent(playableSet);
+  // Fair deal, step one: the playable count must divide evenly among the five
+  // sides, so trim the excess (at most four hexes) off the shape. A hex is only
+  // trimmed when the rest of the garden stays in one piece.
+  var excess = playableSet.size % FACTIONS.length;
+  while (excess > 0) {
+    function pdeg(k) { var n = 0; neighbors(k).forEach(function (x) { if (playableSet.has(x)) n++; }); return n; }
+    var cands = Array.from(playableSet);
+    cands.sort(function (a, b) { return pdeg(a) - pdeg(b); });
+    var trimmed = false;
+    for (var ci = 0; ci < cands.length; ci++) {
+      var restSet = new Set(playableSet); restSet.delete(cands[ci]);
+      if (largestComponent(restSet).size === restSet.size) { playableSet = restSet; trimmed = true; break; }
+    }
+    if (!trimmed) break;
+    excess--;
+  }
   tiles.forEach(function (t, k) {
     if (playableSet.has(k)) { t.outside = false; t.blocked = null; }
     else if (blockedMap[k] && neighbors(k).some(function (n) { return playableSet.has(n); })) { t.outside = false; t.blocked = blockedMap[k]; }
     else { t.outside = true; t.blocked = null; }
   });
 
-  // The whole garden is divided among five sides: three territories each of 5, 4 and 4 hexes.
+  // Fair deal: every side gets exactly the same number of hexes, no exceptions.
+  // The playable count was trimmed above to a multiple of five, and the deal
+  // never gives a side more than its share. First, three territories per side
+  // are seeded as clusters; then every leftover hex goes to a side that is
+  // still short of its share, preferably a neighboring one. A leftover hex
+  // whose neighbors are all full is dealt as a scattered single hex wherever
+  // it lies: an uneven deal is worse than a scattered hex.
   // Seeding order is random: previously raccoons were always seeded fourth,
   // when there was already less free space, and could be eliminated first because of that.
-  var sizes = [5, 4, 4];
+  var perSide = Math.floor(playableSet.size / FACTIONS.length);
+  var dealt = {};
+  FACTIONS.forEach(function (f) { dealt[f.id] = 0; });
+  function deal(k, fid) { var t = tiles.get(k); if (t && !t.owner) { t.owner = fid; dealt[fid]++; } }
+  var terrBase = Math.floor(perSide / 3), terrRem = perSide - terrBase * 3;
+  var sizes = [terrBase + (terrRem > 0 ? 1 : 0), terrBase + (terrRem > 1 ? 1 : 0), terrBase];
   shuffle(FACTIONS.slice()).forEach(function (f) {
     sizes.forEach(function (size) {
+      var want = Math.min(size, perSide - dealt[f.id]);
+      if (want < 2) return;
       var tries = 0, placed = null;
       while (!placed && tries++ < 300) {
         var sk = key(rnd(COLS), rnd(ROWS));
@@ -103,25 +132,48 @@ function newGame(diffName) {
           }
         });
         if (banned.has(sk)) continue;
-        var cl = growCluster(sk, size, banned);
-        if (cl.size >= Math.min(size, 4)) placed = cl;
+        var cl = growCluster(sk, want, banned);
+        if (cl.size >= Math.min(want, 4)) placed = cl;
       }
-      if (placed) placed.forEach(function (k) { tiles.get(k).owner = f.id; });
+      if (placed) placed.forEach(function (k) { if (dealt[f.id] < perSide) deal(k, f.id); });
     });
   });
-  // Give remaining unclaimed playable hexes to neighbors; Slay has no neutral hexes.
-  var guard = 0, left = true;
-  while (left && guard++ < 30) {
-    left = false;
-    tiles.forEach(function (t, k) {
-      if (t.owner || t.outside || t.blocked) return;
-      left = true;
-      var ns = neighbors(k).filter(function (n) { var nt = tiles.get(n); return nt && !nt.outside && !nt.blocked && nt.owner; });
-      if (ns.length) t.owner = tiles.get(ns[rnd(ns.length)]).owner;
+  // Fill every side up to its exact share with the leftover hexes: a hex goes
+  // to a neighboring side that is still short, the shortest one first.
+  var pending = [];
+  tiles.forEach(function (t, k) { if (!t.owner && !t.outside && !t.blocked) pending.push(k); });
+  shuffle(pending);
+  var progress = true;
+  while (pending.length && progress) {
+    progress = false;
+    var restPending = [];
+    pending.forEach(function (k) {
+      var candIds = [];
+      neighbors(k).forEach(function (n) {
+        var nt = tiles.get(n);
+        if (nt && nt.owner && dealt[nt.owner] < perSide && candIds.indexOf(nt.owner) < 0) candIds.push(nt.owner);
+      });
+      if (!candIds.length) { restPending.push(k); return; }
+      shuffle(candIds);
+      candIds.sort(function (a, b) { return (perSide - dealt[b]) - (perSide - dealt[a]); });
+      deal(k, candIds[0]);
+      progress = true;
     });
+    pending = restPending;
   }
-  // Isolated leftovers do not automatically go to the last faction.
-  tiles.forEach(function (t) { if (!t.owner && !t.outside && !t.blocked) t.owner = FACTIONS[rnd(FACTIONS.length)].id; });
+  // Scattered singles: pockets whose neighbors are all full still go to the
+  // side with the largest shortfall, wherever on the board they lie.
+  pending.forEach(function (k) {
+    var bestId = null, bestDef = 0;
+    FACTIONS.forEach(function (f) {
+      var d = perSide - dealt[f.id];
+      if (d > bestDef) { bestDef = d; bestId = f.id; }
+    });
+    if (bestId) deal(k, bestId);
+  });
+  // Safety net: a playable hex nobody could take leaves the board instead of
+  // breaking the equal deal (not expected to happen).
+  tiles.forEach(function (t) { if (!t.owner && !t.outside && !t.blocked) t.outside = true; });
 
   computeTerrs();
   S.terrs.forEach(function (terr) {
@@ -156,7 +208,7 @@ function newGame(diffName) {
   checkEnd();
 
   logMsg("Turn order: " + orderText() + ". It was drawn at random once and stays the same all game.", "good");
-  logMsg("The garden is split between you and four pests. A territory's gold depends on its size: 5 coins per hex, so the smallest two-hex territory starts with 10, just enough for one gardener. No gardeners are handed out at the start; they are bought. Puddles and boulders are impassable and cannot be captured. Good luck!", "good");
+  logMsg("The garden is split evenly between you and four pests: everyone starts with exactly the same number of hexes, " + perSide + " each, even if a few of them end up as scattered single hexes. A territory's gold depends on its size: 5 coins per hex, so the smallest two-hex territory starts with 10, just enough for one gardener. No gardeners are handed out at the start; they are bought. Puddles and boulders are impassable and cannot be captured. Good luck!", "good");
   pushUndo();
   renderAll();
 }

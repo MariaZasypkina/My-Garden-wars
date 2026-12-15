@@ -136,6 +136,21 @@ test("garden generation: division, treasury, connectivity, shape", () => {
   ok(elements.board.innerHTML.includes('class="hex'), "hexes are in the markup");
 });
 
+test("fair deal: every side starts with the same number of hexes", () => {
+  // Pests scheduled before the player take their first turn during
+  // generation and may capture hexes, so use a seed where the player
+  // moves first: the counts then show the deal itself.
+  let dealt = null;
+  for (let seed = 1; seed <= 100 && !dealt; seed++) {
+    freshGame(seed);
+    if (S().order[0] === "player") dealt = seed;
+  }
+  ok(dealt, "found a seed where the player moves first");
+  const counts = ctx.FACTIONS.map((f) => ctx.tilesOf(f.id).length);
+  counts.forEach((n, i) => eq(n, counts[0], "hexes dealt to " + ctx.FACTIONS[i].id));
+  ok(counts[0] > 20, "the field is big: " + counts[0] + " hexes per side");
+});
+
 test("a bought unit is immediately selected and can move", () => {
   freshGame(777);
   const terr = playerTerr();

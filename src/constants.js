@@ -1,6 +1,6 @@
 "use strict";
 /* ================= Data ================= */
-var COLS = 9, ROWS = 10, HEX = 34;
+var COLS = 13, ROWS = 14, HEX = 34;
 var WAGES = [0, 2, 6, 18, 54];           // wages by unit strength
 var UNIT_COST = 10, SCARECROW_COST = 15; // prices per Slay
 var START_PER_CELL = 5;                  // starting coins per territory hex: 2 hexes = 10, 3 = 15, 4 = 20, etc.
