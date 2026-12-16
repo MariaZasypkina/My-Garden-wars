@@ -299,6 +299,41 @@ test("capturing a capital takes the treasury, undo returns the money", () => {
   eq(totalMoney(victimId), victimBefore, "undo returned the victim treasury");
 });
 
+test("a bought gardener can go straight onto undefended enemy ground", () => {
+  // Maria's case: a territory with no free hex (capital + scarecrow) must
+  // still be able to buy, striking an undefended enemy neighbor directly.
+  let found = null;
+  for (let seed = 1; seed <= 200 && !found; seed++) {
+    freshGame(seed);
+    for (const terr of ctx.terrsOf("player")) {
+      if (terr.orphan) continue;
+      const targets = [...ctx.buyAttackTargets(terr)];
+      if (targets.length) { found = { terr, target: targets[0] }; break; }
+    }
+  }
+  ok(found, "found a player territory next to an undefended enemy hex");
+  const { terr, target } = found;
+  // Fill every hex of the territory: capital stays, the rest scarecrows,
+  // so there is no free hex to place a bought unit on.
+  terr.hexes.forEach((h) => { if (h !== terr.capital) tile(h).occ = { kind: "scarecrow" }; });
+  terr.money = 25;
+  S().sel = terr.capital;
+  S().buy = "unit";
+  ctx.placeBought(target);
+  eq(tile(target).owner, "player", "enemy hex was captured by the bought gardener");
+  ok(tile(target).occ && tile(target).occ.kind === "unit" && tile(target).occ.level === 1,
+     "the bought gardener stands on the captured hex");
+  eq(tile(target).occ.moved, true, "the capture spent its turn");
+  eq(tile(terr.capital).occ, null, "nothing was left standing on the capital");
+  // The merged territory paid exactly the price (25 - 10), plus no treasury
+  // was stolen because the target was not a capital (defense 0).
+  eq(ctx.terrOf(target).money, 15, "treasury reduced by exactly the price");
+  eq(S().buy, null, "buy mode is off after the purchase");
+  ctx.undo();
+  ok(tile(target).owner !== "player", "undo returns the hex to its owner");
+  eq(ctx.terrOf(terr.capital).money, 25, "undo refunds the price");
+});
+
 test("AI plays without errors, treasuries never go negative", () => {
   freshGame(31337);
   for (const fid of ["gus", "bird", "rak", "slug"]) ctx.aiPlay(fid);

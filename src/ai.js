@@ -62,6 +62,26 @@ function aiTerrAction(terr, diff, repositioned) {
       if (st.weed) { st.weed = null; st.occ.moved = true; }
       return true;
     }
+    // No free hex on its own land: the same direct strike the player has.
+    // A bought unit goes straight onto an undefended enemy hex next to
+    // the territory, so a full two-hex territory is not locked out of buying.
+    var direct = buyAttackTargets(terr);
+    if (direct.size) {
+      var bestDirect = null, bestDirectScore = -1;
+      direct.forEach(function (tk) {
+        var tt = tile(tk);
+        var sc = 3;
+        if (tt.weed) sc += 2;
+        if (tt.capital) sc += 3;
+        sc *= 0.9 + Math.random() * 0.2;
+        if (sc > bestDirectScore) { bestDirectScore = sc; bestDirect = tk; }
+      });
+      if (bestDirect) {
+        terr.money -= UNIT_COST;
+        buyCapture(terr, bestDirect);
+        return true;
+      }
+    }
   }
   // 3) Merge, only if the next wages are covered by income.
   if (!terr.orphan) {

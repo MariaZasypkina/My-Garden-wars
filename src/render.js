@@ -150,6 +150,11 @@ function renderBoard() {
       atkSet = attackTargets(S.selUnit);
     }
   }
+  var buyAtkSet = new Set();
+  if (S.buy === "unit") {
+    var bTerr = selectedTerr();
+    if (bTerr) buyAtkSet = buyAttackTargets(bTerr);
+  }
   var scheme = schemeName();
   var depth = terrDepth();
   var edges = "";
@@ -218,7 +223,7 @@ function renderBoard() {
         edges += '<path class="edge edge-perim" d="' + sharedEdgePath(k, n, HEX - 1.4) + '"/>';
       }
     });
-    if (atkSet.has(k)) edges += '<path class="edge edge-atk" d="' + roundedHexPath(cx, cy, HEX - 1.4) + '"/>';
+    if (atkSet.has(k) || buyAtkSet.has(k)) edges += '<path class="edge edge-atk" d="' + roundedHexPath(cx, cy, HEX - 1.4) + '"/>';
     else if (moveSet.has(k)) {
       var mo = t.occ;
       if (!mo || mo.kind === "stump" || (mo.kind === "unit" && su && mo.level + su.occ.level <= 4))
@@ -329,7 +334,7 @@ function renderShop() {
   var canScare = terr && !terr.orphan && terr.money >= SCARECROW_COST && !S.over;
   var html = '<button class="item" data-buy="unit" ' + (canUnit ? "" : "disabled") + ">"
     + '<span class="nm"><svg width="26" height="26" viewBox="-16 -18 32 36">' + gardenerSVG(1) + '</svg>Gardener</span>'
-    + '<span class="ds">Strength 1, wages 2/turn. Stronger ones come only from merging.</span>'
+    + '<span class="ds">Strength 1, wages 2/turn. Can go straight onto an undefended enemy hex next to its territory. Stronger ones come only from merging.</span>'
     + '<span class="pr">10 coins</span></button>'
     + '<button class="item" data-buy="scarecrow" ' + (canScare ? "" : "disabled") + ">"
     + '<span class="nm"><svg width="26" height="26" viewBox="-16 -18 32 36">' + scarecrowSVG() + '</svg>Scarecrow</span>'
@@ -357,7 +362,7 @@ function renderHint() {
   var txt;
   if (S.over) txt = "The game is over. Start a new garden to play again.";
   else if (S.busy) txt = "The pests are moving. Turn order: " + orderText() + ".";
-  else if (S.buy === "unit") txt = "Pick a hex of the selected territory for the gardener: on a weed (clears it at once), on a stump (clears it), or on your own gardener (merge).";
+  else if (S.buy === "unit") txt = "Pick a hex of the selected territory for the gardener: on a weed (clears it at once), on a stump (clears it), or on your own gardener (merge). Or tap a red-outlined enemy hex next to the territory: the new gardener goes straight onto it, with no landing on your own land first, and that capture spends its turn.";
   else if (S.buy === "scarecrow") txt = "Pick an empty hex of the selected territory, with no weed, for the scarecrow.";
   else if (S.selUnit) txt = "Unit selected. Green outline: where it can go inside its territory; red: what it can attack. Moving inside its own territory does not spend its turn. Swaying, glowing units have not moved yet.";
   else {

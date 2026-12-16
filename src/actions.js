@@ -68,6 +68,77 @@ function attackTargets(unitKey) {
   });
   return out;
 }
+
+/* Where a freshly bought strength 1 unit can go straight from the purchase,
+   without landing on its own territory first: enemy hexes neighboring the
+   buying territory whose defense is below 1, that is, defense 0. This keeps
+   a tiny territory usable even when every one of its own hexes is taken,
+   for example a capital plus a scarecrow on a two-hex territory. */
+function buyAttackTargets(terr) {
+  var out = new Set();
+  if (!terr || terr.orphan) return out;
+  terr.hexes.forEach(function (h) {
+    neighbors(h).forEach(function (n) {
+      var nt = tile(n);
+      if (!nt || nt.outside || nt.blocked) return;
+      if (nt.owner !== terr.owner && 1 > defense(n)) out.add(n);
+    });
+  });
+  return out;
+}
+
+/* Capture a hex with a unit that was just bought by terr and never placed
+   on its own land. The caller has already paid the price and, for the
+   player, pushed an undo snapshot, so canceling the purchase through Undo
+   returns both the hex and the coins. The capture spends the unit's turn,
+   exactly like a normal attack. Capital capture and treasury seizure
+   follow the same rules as captureHex. */
+function buyCapture(terr, toKey) {
+  var owner = terr.owner;
+  var to = tile(toKey);
+  var victim = to.owner, victimOcc = to.occ, victimWasCapital = to.capital;
+  var myTerrsBefore = terrsOf(owner).length;
+  var victimTerrsBefore = victim ? terrsOf(victim).length : 0;
+  var attackerCapital = terr.capital;
+  var stolen = 0;
+  if (victimWasCapital && victim) {
+    var victimTerr = terrOf(toKey);
+    if (victimTerr && !victimTerr.orphan && victimTerr.money > 0) {
+      stolen = victimTerr.money;
+      victimTerr.money = 0;
+    }
+  }
+  var unit = { kind: "unit", level: 1, moved: true };
+  to.owner = owner; to.occ = unit; to.weed = null;
+  if (attackerCapital) S.capitalPreference = { owner: owner, capital: attackerCapital };
+  computeTerrs();
+  if (stolen > 0) {
+    var newTerr = terrOf(toKey);
+    if (newTerr && !newTerr.orphan) newTerr.money += stolen;
+    else {
+      var ats = terrsOf(owner).filter(function (t) { return !t.orphan; });
+      ats.sort(function (a, b) { return b.hexes.length - a.hexes.length; });
+      if (ats.length) ats[0].money += stolen;
+    }
+  }
+  if (owner === "player") {
+    var what = victimOcc && victimOcc.kind === "unit" ? "a " + faction(victim).units[victimOcc.level].toLowerCase()
+      : victimOcc && victimOcc.kind === "scarecrow" ? "a scarecrow"
+      : victimWasCapital ? "the lair" : "a hex";
+    logMsg("Your new gardener went straight from the purchase onto " + what +
+      " of the " + faction(victim).plural.toLowerCase() + ", without landing on your own land first. Its turn is spent.", "good");
+    if (stolen > 0) logMsg("You took the enemy capital and seized its whole treasury for your territory.", "good");
+    if (terrsOf(owner).length < myTerrsBefore) logMsg("Your territories merged; the gold is shared now, and the capital is the attacking territory's capital.", "good");
+    if (victim && terrsOf(victim).length > victimTerrsBefore) logMsg("The pest territory was cut into pieces; its gold was split between the pieces.", "good");
+    if (victim && !tilesOf(victim).length) logMsg(faction(victim).plural + " are driven out of the garden for good!", "good");
+  } else if (victim === "player") {
+    logMsg(faction(owner).plural + " bought a unit and sent it straight onto one of your hexes" +
+      (victimOcc && victimOcc.kind === "unit" ? ": your " + faction("player").units[victimOcc.level].toLowerCase() + " died" : "") +
+      (victimOcc && victimOcc.kind === "scarecrow" ? ": the scarecrow was destroyed" : "") + ".", "bad");
+    if (stolen > 0) logMsg(faction(owner).plural + " took your capital and seized its treasury: " + stolen + " coins.", "bad");
+    if (terrsOf("player").length > victimTerrsBefore) logMsg("Your territory was cut into pieces. The cut-off part may go bankrupt.", "bad");
+  }
+}
 /* ================= Player actions ================= */
 function selectedTerr() {
   if (!S.sel) return null;
@@ -143,7 +214,21 @@ function placeBought(k) {
     logMsg(t && t.blocked === "water" ? "That is a puddle: nobody can be placed there." : t && t.blocked === "rock" ? "There is a boulder here: nobody can be placed there." : "Can't place there.", "bad");
     renderAll(); return;
   }
-  if (!terr || terrOf(k) !== terr) { logMsg("You can only place on hexes of the selected territory.", "bad"); renderAll(); return; }
+  if (!terr) { logMsg("You can only place on hexes of the selected territory.", "bad"); renderAll(); return; }
+  // Direct strike from the purchase: a bought gardener may go straight onto
+  // an undefended enemy hex next to the selected territory, with no landing
+  // on its own land first. This check comes before the own-territory check,
+  // so a full territory (for example capital plus scarecrow) can still buy.
+  if (S.buy === "unit" && buyAttackTargets(terr).has(k)) {
+    if (terr.money < UNIT_COST) { logMsg("This territory's treasury does not have enough coins.", "bad"); renderAll(); return; }
+    pushUndo();
+    terr.money -= UNIT_COST;
+    buyCapture(terr, k);
+    S.buy = null; S.sel = k; S.selUnit = null; S.lastPlaced = k;
+    checkEnd();
+    renderAll(); return;
+  }
+  if (terrOf(k) !== terr) { logMsg("You can only place on hexes of the selected territory, or on a red-outlined undefended enemy hex next to it when buying a gardener.", "bad"); renderAll(); return; }
   if (S.buy === "unit") {
     if (terr.money < UNIT_COST) { logMsg("This territory's treasury does not have enough coins.", "bad"); renderAll(); return; }
     if (t.capital) { logMsg("The capital hex holds the lair: nobody stands on a capital, so a gardener cannot be placed there.", "bad"); renderAll(); return; }
