@@ -23,15 +23,13 @@
     <div class="wrap">
       <header class="topbar" role="status">
         <div class="tb-turn">Turn <b id="stTurn">1</b></div>
-        <div class="tb-gold"><span class="k">Territory gold</span><span class="v" id="stGold">–</span><span class="sub" id="stGoldSub"></span></div>
+        <div class="tb-gold" id="tbGold"><span class="k">Territory gold</span><span class="tb-warn" id="stWarn" hidden role="img" aria-label="Warning: this territory cannot cover wages next turn, and all its units will die" title="This territory cannot cover wages next turn, and all its units will die. Capture more hexes.">!</span><span class="v" id="stGold">–</span><span class="sub" id="stGoldSub"></span></div>
         <button class="infobtn" id="btnInfo" aria-label="Log, tile details and rules" title="Log and rules">?</button>
       </header>
 
       <section class="board-card" aria-label="Game board">
         <svg id="board" role="application" aria-label="Hex garden board"></svg>
       </section>
-
-      <div class="hint"><span class="hand">tip</span><span id="hintText"></span></div>
 
       <div class="pbar-wrap">
         <div class="pbar" id="pbar" role="img" aria-label="Each side's share of the garden, in turn order"></div>
@@ -59,6 +57,8 @@
     <div class="overlay sheet" id="infoSheet" role="dialog" aria-modal="true" aria-label="Log, tile details and rules">
       <div class="box sheet-box">
         <button class="sheet-close" id="btnInfoClose" aria-label="Close">×</button>
+        <h2>Tip</h2>
+        <p class="tip-text" id="hintText"></p>
         <h2>Selected tile</h2>
         <div class="info" id="tileInfo"><span class="empty">Tap a hex on the board to see what is on it. Only the gold of your own territories is visible.</span></div>
         <h2>Log</h2>
@@ -68,6 +68,7 @@
         <div class="rules-body">
           <h3>Goal</h3>
           <p>Take over the whole garden: drive the caterpillars, birds, raccoons and slugs off every hex. If you are left without a single hex, you lose. The pests play by the same rules as you, and they merge to grow stronger too.</p>
+          <p>You do not have to mop up the last scraps by hand. Once you hold 80% of the garden, the game offers you the win on the spot: accept it and the match ends, or keep playing and the offer comes back at the next five percent. The same works in reverse: if you are down under 10% while one pest faction holds over 70%, the game offers you a surrender instead of a long hopeless finish.</p>
           <h3>The board, puddles and boulders</h3>
           <ul>
             <li>Every new garden has its own shape, not a rectangle: the outline is generated fresh each time.</li>
@@ -91,6 +92,7 @@
           <ul>
             <li>No units are handed out at the start, to you or to the pests: every gardener and pest is bought with its territory's gold.</li>
             <li>Only a strength 1 unit can be bought, for 10 coins. Wages grow with strength: 2, 6, 18 and 54 coins per turn.</li>
+            <li>Strength is meant to read at a glance, even on a phone. The higher the rank, the bigger the figure: a strength 4 unit is drawn much larger than a strength 1. Gardeners also change shirt color by rank: green, blue, orange, then purple for the head gardener, whose hat is the widest. Under every unit, yours and the pests alike, sits a pill in the same rank color, green, blue, orange or purple, and the white dots on it still count out the strength.</li>
             <li>A bought unit can move in the same turn: after the purchase it is selected, and your next tap on a hex is its move. Exception: if it cleared a weed or a stump while being placed, its turn is spent.</li>
             <li>A bought gardener does not have to land on your own hex first: if an enemy hex next to its territory has defense 0, you can send the new gardener straight onto it when you buy. Those hexes are outlined in red while you are buying. The capture spends its turn, just like a normal attack. This is the way out for a tiny territory whose hexes are all taken, for example a capital plus a scarecrow on a two-hex territory, where there is nowhere left to place a unit on your own land. The pests can do the same.</li>
             <li>Units that have not spent their turn yet sway slightly and glow with a warm light. Units that have moved look muted.</li>
@@ -124,6 +126,17 @@
         <h2 id="ovTitle">The garden is yours!</h2>
         <p id="ovText"></p>
         <button class="again" id="btnAgain">Play again</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="dominanceOverlay" role="dialog" aria-modal="true" aria-labelledby="domTitle">
+      <div class="box">
+        <h2 id="domTitle"></h2>
+        <p id="domText"></p>
+        <div class="dominance-actions">
+          <button class="again" id="btnDomAccept"></button>
+          <button class="keep" id="btnDomDecline"></button>
+        </div>
       </div>
     </div>
 

@@ -294,6 +294,9 @@ function renderStats() {
   var goldEl = document.getElementById("stGold");
   var subEl = document.getElementById("stGoldSub");
   var terr = selectedTerr();
+  var atRisk = !!(terr && !terr.orphan && terr.money + terrIncome(terr) < terrWages(terr));
+  document.getElementById("stWarn").hidden = !atRisk;
+  document.getElementById("tbGold").classList.toggle("warn", atRisk);
   if (terr && !terr.orphan) {
     goldEl.textContent = terr.money;
     subEl.textContent = "+" + terrIncome(terr) + " / −" + terrWages(terr) + " per turn";
@@ -332,14 +335,12 @@ function renderShop() {
   var terr = selectedTerr();
   var canUnit = terr && !terr.orphan && terr.money >= UNIT_COST && !S.over;
   var canScare = terr && !terr.orphan && terr.money >= SCARECROW_COST && !S.over;
-  var html = '<button class="item" data-buy="unit" ' + (canUnit ? "" : "disabled") + ">"
-    + '<span class="nm"><svg width="26" height="26" viewBox="-16 -18 32 36">' + gardenerSVG(1) + '</svg>Gardener</span>'
-    + '<span class="ds">Strength 1, wages 2/turn. Can go straight onto an undefended enemy hex next to its territory. Stronger ones come only from merging.</span>'
-    + '<span class="pr">10 coins</span></button>'
-    + '<button class="item" data-buy="scarecrow" ' + (canScare ? "" : "disabled") + ">"
-    + '<span class="nm"><svg width="26" height="26" viewBox="-16 -18 32 36">' + scarecrowSVG() + '</svg>Scarecrow</span>'
-    + '<span class="ds">Defense 2 for its hex and friendly neighbors. No wages, never moves.</span>'
-    + '<span class="pr">15 coins</span></button>';
+  var html = '<button class="item" data-buy="unit" aria-label="Buy a gardener for 10 coins" title="Strength 1, wages 2 per turn. Can go straight onto an undefended enemy hex next to its territory. Stronger ones come only from merging." ' + (canUnit ? "" : "disabled") + ">"
+    + '<span class="nm"><svg width="22" height="22" viewBox="-13 -16 26 26" aria-hidden="true">' + gardenerSVG(1) + '</svg>Gardener</span>'
+    + '<span class="pr">10</span></button>'
+    + '<button class="item" data-buy="scarecrow" aria-label="Buy a scarecrow for 15 coins" title="Defense 2 for its hex and friendly neighbors. No wages, never moves." ' + (canScare ? "" : "disabled") + ">"
+    + '<span class="nm"><svg width="22" height="22" viewBox="-16 -18 32 36" aria-hidden="true">' + scarecrowSVG() + '</svg>Scarecrow</span>'
+    + '<span class="pr">15</span></button>';
   document.getElementById("shopBuy").innerHTML = html;
   document.querySelectorAll("[data-buy]").forEach(function (b) {
     if (S.buy === b.getAttribute("data-buy")) b.classList.add("active");
@@ -357,20 +358,25 @@ function renderLog() {
 }
 function logMsg(text, cls) { S.log.unshift({ text: text, cls: cls || "" }); }
 
+/* The tip text lives only in the "?" panel, purchase hints included.
+   Nothing pops up over the board; the bankruptcy warning is the red
+   mark and red figures in the top bar (see renderStats). */
 function renderHint() {
   var h = document.getElementById("hintText");
   var txt;
   if (S.over) txt = "The game is over. Start a new garden to play again.";
   else if (S.busy) txt = "The pests are moving. Turn order: " + orderText() + ".";
-  else if (S.buy === "unit") txt = "Pick a hex of the selected territory for the gardener: on a weed (clears it at once), on a stump (clears it), or on your own gardener (merge). Or tap a red-outlined enemy hex next to the territory: the new gardener goes straight onto it, with no landing on your own land first, and that capture spends its turn.";
-  else if (S.buy === "scarecrow") txt = "Pick an empty hex of the selected territory, with no weed, for the scarecrow.";
-  else if (S.selUnit) txt = "Unit selected. Green outline: where it can go inside its territory; red: what it can attack. Moving inside its own territory does not spend its turn. Swaying, glowing units have not moved yet.";
+  else if (S.buy === "unit")
+    txt = "Tap a hex of this territory for the gardener (a weed or stump is cleared, your own gardener merges), or a red-outlined enemy hex to capture it at once.";
+  else if (S.buy === "scarecrow")
+    txt = "Pick an empty hex of the selected territory, with no weed, for the scarecrow.";
+  else if (S.selUnit) txt = "Green outline: moves inside its territory, free. Red: attacks. Swaying, glowing units have not moved yet.";
   else {
     var terr = selectedTerr();
     if (terr && !terr.orphan && terr.money + terrIncome(terr) < terrWages(terr))
-      txt = "Careful: the selected territory cannot cover wages at the start of next turn, and all its units will die. Capture more hexes, or stop fielding expensive units.";
+      txt = "Careful: this territory cannot cover wages next turn, and all its units will die. Capture more hexes.";
     else if (terr && !terr.orphan)
-      txt = "Territory selected, with " + terr.money + " coins in its treasury. Pick a unit on the board, or buy a gardener or a scarecrow with this territory's gold.";
+      txt = "Territory selected, " + terr.money + " coins. Tap a unit, or buy a gardener or scarecrow.";
     else txt = "Tap one of your hexes to select a territory, or tap your gardener to move it.";
   }
   h.textContent = txt;
@@ -380,4 +386,5 @@ function renderAll() {
   renderBoard(); renderStats(); renderShop(); renderInfo(); renderLog(); renderHint(); renderFactions();
   document.getElementById("btnEndTurn").disabled = S.busy || S.over;
   document.getElementById("btnUndo").disabled = S.busy || S.over || !S.undoStack.length;
+  maybeOfferDominance();
 }

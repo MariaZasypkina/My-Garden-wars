@@ -132,3 +132,79 @@ function showOverlay(title, text) {
   document.getElementById("ovText").textContent = text;
   document.getElementById("overlay").classList.add("show");
 }
+
+/* Early finish: nobody enjoys the mechanical mop-up once the outcome is
+   settled. At 80% of the garden the player is offered the win; under 10%
+   against a single pest over 70%, a surrender. The offer waits for the
+   player's own turn (never interrupts the pests moving), and declining
+   moves the next offer five percent further. Shares are of all playable
+   hexes; puddles and boulders do not count. */
+function boardShares() {
+  var counts = {}, total = 0;
+  FACTIONS.forEach(function (f) { counts[f.id] = tilesOf(f.id).length; total += counts[f.id]; });
+  return { counts: counts, total: total || 1 };
+}
+function maybeOfferDominance() {
+  if (!S || S.over || S.busy || S.dominance) return;
+  var sh = boardShares();
+  var mine = sh.counts.player / sh.total * 100;
+  if (mine >= S.nextVictoryAt && mine < 100) {
+    S.dominance = { kind: "victory", share: mine };
+    document.getElementById("domTitle").textContent = "The garden is practically yours";
+    document.getElementById("domText").textContent =
+      "You hold " + Math.round(mine) + "% of the garden, and what is left of the pests is small scraps. " +
+      "Take the win now, or keep playing and finish them off hex by hex?";
+    document.getElementById("btnDomAccept").textContent = "Take the win";
+    document.getElementById("btnDomDecline").textContent = "Keep playing";
+    document.getElementById("dominanceOverlay").classList.add("show");
+    return;
+  }
+  if (mine < 10 && mine > 0) {
+    var worst = null, worstShare = 0;
+    FACTIONS.forEach(function (f) {
+      if (f.id === "player") return;
+      var s = sh.counts[f.id] / sh.total * 100;
+      if (s > worstShare) { worstShare = s; worst = f; }
+    });
+    if (worst && worstShare > S.nextSurrenderAt) {
+      S.dominance = { kind: "surrender", share: mine, pest: worst, pestShare: worstShare };
+      document.getElementById("domTitle").textContent = "This one looks lost";
+      document.getElementById("domText").textContent =
+        "You hold " + Math.round(mine) + "% of the garden, and the " + worst.plural.toLowerCase() +
+        " hold " + Math.round(worstShare) + "%. Surrender and start a fresh garden, or fight on anyway?";
+      document.getElementById("btnDomAccept").textContent = "Surrender";
+      document.getElementById("btnDomDecline").textContent = "Fight on";
+      document.getElementById("dominanceOverlay").classList.add("show");
+    }
+  }
+}
+function resolveDominance(accept) {
+  var d = S.dominance;
+  if (!d) return;
+  S.dominance = null;
+  document.getElementById("dominanceOverlay").classList.remove("show");
+  if (!accept) {
+    if (d.kind === "victory") {
+      S.nextVictoryAt = Math.floor(d.share / 5) * 5 + 5;
+      logMsg("You turned down the early win at " + Math.round(d.share) + "%. The offer will come back at " + S.nextVictoryAt + "%.");
+    } else {
+      S.nextSurrenderAt = Math.floor(d.pestShare / 5) * 5 + 5;
+      logMsg("You refused to surrender. The offer will come back if the " + d.pest.plural.toLowerCase() + " pass " + S.nextSurrenderAt + "%.");
+    }
+    renderAll();
+    return;
+  }
+  S.over = true;
+  if (d.kind === "victory") {
+    logMsg("You took the early win with " + Math.round(d.share) + "% of the garden.", "good");
+    showOverlay("The garden is yours!",
+      "The pests saw reason and cleared out with " + Math.round(100 - d.share) + "% of the garden still in their paws. " +
+      "You held " + Math.round(d.share) + "% after " + S.turn + " turns, and that was plainly enough.");
+  } else {
+    logMsg("You surrendered with " + Math.round(d.share) + "% of the garden left.", "bad");
+    showOverlay("The pests won",
+      "You surrendered after " + S.turn + " turns, with " + Math.round(d.share) + "% of the garden left against the " +
+      d.pest.plural.toLowerCase() + " at " + Math.round(d.pestShare) + "%. No harm done: a new garden is one button away.");
+  }
+  renderAll();
+}

@@ -1,31 +1,47 @@
 "use strict";
 /* ================= Icons (SVG) ================= */
-function pipsSVG(level, x, y, color) {
-  var s = "";
+/* Rank must read at a glance on a small phone screen, not by counting
+   faint dots. Three signals stack up: the figure itself grows with rank,
+   gardeners change shirt and hat color, and under every unit sits a pill
+   in the rank color whose length and white dots still count the strength.
+   Rank colors everywhere: 1 green, 2 blue, 3 orange, 4 purple. */
+var RANK_COL = ["", "#3e7a1e", "#1d5f8a", "#b34a12", "#5e2b7a"];
+var RANK_SCALE = [0, 0.84, 1.0, 1.16, 1.32];
+function pipsSVG(level, x, y) {
+  var w = (level - 1) * 9 + 13;
+  var s = '<rect x="' + (x - w / 2) + '" y="' + (y - 5.8) + '" width="' + w + '" height="11.6" rx="5.8"'
+    + ' fill="' + RANK_COL[level] + '" stroke="#fffdf2" stroke-width="1.3"/>';
   for (var i = 0; i < level; i++)
-    s += '<circle cx="' + (x + i * 9 - (level - 1) * 4.5) + '" cy="' + y + '" r="3" fill="' + color + '" stroke="rgba(0,0,0,.25)" stroke-width="0.7"/>';
+    s += '<circle cx="' + (x + i * 9 - (level - 1) * 4.5) + '" cy="' + y + '" r="3.5" fill="#fffdf2"/>';
   return s;
 }
-var SHIRT = ["", "#7fb069", "#4c7a1f", "#bc5a28", "#5b4a8a"];
+var SHIRT = ["", "#7fb069", "#2471a3", "#d35400", "#6c3483"];
+var HAT = ["", "#e3b341", "#e3b341", "#c0392b", "#f2c230"];
 function gardenerSVG(level) {
-  return '<g>'
-    + '<path d="M-6.5 13 L-4.5 1 Q0 -3.5 4.5 1 L6.5 13 Z" fill="' + SHIRT[level] + '"/>'
+  var sc = RANK_SCALE[level];
+  var brim = 7.4 + level * 1.1;
+  var s = '<g transform="translate(0 -3) scale(' + sc.toFixed(2) + ')">'
+    + '<path d="M-6.5 13 L-4.5 1 Q0 -3.5 4.5 1 L6.5 13 Z" fill="' + SHIRT[level] + '" stroke="rgba(30,40,18,.35)" stroke-width="0.8"/>'
     + '<circle cx="0" cy="-5" r="4.6" fill="#f2c79b"/>'
-    + '<path d="M-5.2 -8.4 Q0 -13.5 5.2 -8.4 Z" fill="#e3b341"/>'
-    + '<ellipse cx="0" cy="-8.2" rx="8.6" ry="2.4" fill="#d99a26"/>'
+    + '<path d="M-5.2 -8.4 Q0 -13.5 5.2 -8.4 Z" fill="' + HAT[level] + '" stroke="rgba(90,60,10,.35)" stroke-width="0.7"/>'
+    + '<ellipse cx="0" cy="-8.2" rx="' + brim.toFixed(1) + '" ry="2.4" fill="' + HAT[level] + '" stroke="rgba(90,60,10,.35)" stroke-width="0.7"/>'
+    + '<path d="M-5.2 -8.6 Q0 -10.2 5.2 -8.6 L5.2 -7.4 Q0 -9 -5.2 -7.4 Z" fill="' + SHIRT[level] + '"/>'
     + '<path d="M6.5 3 L12 -6" stroke="#8a5a2b" stroke-width="1.8" stroke-linecap="round"/>'
-    + '<path d="M12 -6 l-2.6 0.4 M12 -6 l-0.4 -2.6 M12 -6 l1.8 -1.8" stroke="#8a5a2b" stroke-width="1.3" stroke-linecap="round"/>'
-    + '</g>';
+    + '<path d="M12 -6 l-2.6 0.4 M12 -6 l-0.4 -2.6 M12 -6 l1.8 -1.8" stroke="#8a5a2b" stroke-width="1.3" stroke-linecap="round"/>';
+  if (level >= 3) s += '<path d="M-5.4 8.5 L5.4 8.5" stroke="#fffdf2" stroke-width="1.8" stroke-linecap="round"/>';
+  if (level >= 4) s += '<circle cx="0" cy="3.5" r="2.3" fill="#f2c230" stroke="#a87b12" stroke-width="0.8"/>';
+  return s + '</g>';
 }
+var GUS_COL = ["", ["#a8c256", "#8fb84a"], ["#86b04a", "#6f9c3e"], ["#d9a441", "#b9822e"], ["#c65a3a", "#a84a30"]];
 function caterpillarSVG(level) {
-  var sc = 0.82 + level * 0.09, s = '<g transform="scale(' + sc.toFixed(2) + ')">';
+  var sc = RANK_SCALE[level], s = '<g transform="translate(0 -3) scale(' + sc.toFixed(2) + ')">';
   var n = 2 + level;
   for (var i = 0; i < n; i++) {
     var x = -11 + i * (21 / Math.max(n - 1, 1));
     var y = 8 - Math.sin(i / Math.max(n - 1, 1) * Math.PI) * 3;
-    s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="6" fill="' + (i % 2 ? "#86b04a" : "#779c3e") + '" stroke="#5d7d2e" stroke-width="0.8"/>';
+    s += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="6" fill="' + GUS_COL[level][i % 2] + '" stroke="rgba(60,50,20,.45)" stroke-width="0.8"/>';
   }
-  s += '<circle cx="13.5" cy="2.5" r="5.2" fill="#a8c256" stroke="#5d7d2e" stroke-width="0.8"/>'
+  s += '<circle cx="13.5" cy="2.5" r="5.2" fill="' + GUS_COL[level][0] + '" stroke="rgba(60,50,20,.45)" stroke-width="0.8"/>'
     + '<path d="M11 -1.5 q-2 -5 -5 -6.5 M16 -1.5 q2 -5 5 -6.5" stroke="#5d7d2e" stroke-width="1.4" fill="none" stroke-linecap="round"/>'
     + '<circle cx="12" cy="1.5" r="0.95" fill="#2e3a1e"/><circle cx="15.6" cy="1.5" r="0.95" fill="#2e3a1e"/>';
   if (level >= 3) s += '<path d="M-8 0 l-2.5 -4.5 M0 -1.5 l0 -5.5 M7 0 l2.5 -4.5" stroke="#5d7d2e" stroke-width="1.3" stroke-linecap="round"/>';
@@ -33,8 +49,8 @@ function caterpillarSVG(level) {
 }
 var BIRD_COL = ["", "#96795a", "#46525f", "#26262b", "#8a5a33"];
 function birdSVG(level) {
-  var col = BIRD_COL[level], sc = 0.8 + level * 0.1;
-  return '<g transform="scale(' + sc.toFixed(2) + ')">'
+  var col = BIRD_COL[level], sc = RANK_SCALE[level];
+  return '<g transform="translate(0 -3) scale(' + sc.toFixed(2) + ')">'
     + '<path d="M-12 7 L-3 1 L-12 -3 Z" fill="' + col + '"/>'
     + '<ellipse cx="0" cy="3" rx="11" ry="7" fill="' + col + '"/>'
     + '<circle cx="9" cy="-3" r="5" fill="' + col + '"/>'
@@ -45,8 +61,8 @@ function birdSVG(level) {
     + '</g>';
 }
 function raccoonSVG(level) {
-  var sc = 0.82 + level * 0.09;
-  return '<g transform="scale(' + sc.toFixed(2) + ')">'
+  var sc = RANK_SCALE[level];
+  return '<g transform="translate(0 -3) scale(' + sc.toFixed(2) + ')">'
     + '<path d="M-11 -6 L-13.5 -13 L-5.5 -10 Z" fill="#8d8378"/><path d="M11 -6 L13.5 -13 L5.5 -10 Z" fill="#8d8378"/>'
     + '<circle cx="0" cy="0" r="11.5" fill="#a39a8d"/>'
     + '<path d="M-11 -3.5 Q0 -7.5 11 -3.5 L10 1.5 Q0 -1.8 -10 1.5 Z" fill="#3c3630"/>'
@@ -55,12 +71,13 @@ function raccoonSVG(level) {
     + '<ellipse cx="0" cy="5.5" rx="5" ry="3.6" fill="#cfc6b8"/>'
     + '<ellipse cx="0" cy="4" rx="1.9" ry="1.3" fill="#2c2620"/>'
     + '<path d="M0 5.2 q0 2 -2.4 2.4 M0 5.2 q0 2 2.4 2.4" stroke="#2c2620" stroke-width="0.9" fill="none"/>'
+    + '<path d="M-7.5 9.5 L7.5 9.5 L0 16 Z" fill="' + RANK_COL[level] + '" stroke="rgba(30,30,20,.35)" stroke-width="0.7"/>'
     + '</g>';
 }
-var SLUG_COL = ["", "#c9b458", "#a8a04c", "#8f8544", "#77683f"];
+var SLUG_COL = ["", "#d9c65a", "#a8a04c", "#8a6d3b", "#7a4a6d"];
 function slugSVG(level) {
-  var col = SLUG_COL[level], sc = 0.82 + level * 0.1;
-  return '<g transform="scale(' + sc.toFixed(2) + ')">'
+  var col = SLUG_COL[level], sc = RANK_SCALE[level];
+  return '<g transform="translate(0 -3) scale(' + sc.toFixed(2) + ')">'
     + '<ellipse cx="0" cy="11" rx="14" ry="2.6" fill="rgba(190,205,140,.5)"/>'
     + '<path d="M-14 10 Q-15 0 -6 -2 Q2 -9 8 -5 Q15 -2 14 6 Q13.5 10 8 10 Z" fill="' + col + '" stroke="rgba(90,80,30,.35)" stroke-width="0.8"/>'
     + '<path d="M6 -5 L9 -13 M10 -4 L14 -11" stroke="' + col + '" stroke-width="2" stroke-linecap="round"/>'
@@ -140,7 +157,7 @@ function waterSVG() {
 }
 function pieceSVG(occ, owner) {
   if (!occ) return "";
-  if (occ.kind === "unit") return creatureSVG(owner, occ.level) + pipsSVG(occ.level, 0, 21, "#fffdf2");
+  if (occ.kind === "unit") return creatureSVG(owner, occ.level) + pipsSVG(occ.level, 0, 19.5);
   if (occ.kind === "scarecrow") return scarecrowSVG();
   if (occ.kind === "stump") return stumpSVG();
   return "";

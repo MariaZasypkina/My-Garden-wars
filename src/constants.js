@@ -1,5 +1,10 @@
 "use strict";
 /* ================= Data ================= */
+/* Board shape is picked when a garden is created (see pickBoardShape):
+   wide 13x14 on a desktop, tall 10x18 on a tall phone, and in between
+   whichever shape makes the hexes largest on the screen at hand. Every
+   shape holds about the same number of hexes, so the game itself, the
+   fair deal and the small scattered territories, stays the same. */
 var COLS = 13, ROWS = 14, HEX = 34;
 var WAGES = [0, 2, 6, 18, 54];           // wages by unit strength
 var UNIT_COST = 10, SCARECROW_COST = 15; // prices per Slay

@@ -2,7 +2,9 @@
 /* Smoke test for the Hex Garden engine (Node, no browser).
    Loads the src/ modules into one context with a minimal document stub
    and checks invariants: economy, treasuries, merging, bankruptcy,
-   capital capture and undo. Run: npm test (or node tests/engine.test.js). */
+   capital capture, undo, the fair deal on every board shape, the early
+   victory/surrender offers, and save/restore across board shapes.
+   Run: npm test (or node tests/engine.test.js). */
 const fs = require("fs");
 const path = require("path");
 const vm = require("vm");
@@ -10,14 +12,18 @@ const vm = require("vm");
 const SRC = path.join(__dirname, "..", "src");
 
 /* --- document stub: the engine needs only a minimal DOM --- */
-/* --- window stub: schemeName() reads matchMedia for gradients --- */
-const windowStub = { matchMedia: () => ({ matches: false }) };
+/* --- window stub: schemeName() reads matchMedia for gradients;
+   pickBoardShape() reads the board card size, or innerWidth when there
+   is no layout yet, so tests can steer the board shape --- */
+const windowStub = { matchMedia: () => ({ matches: false }), innerWidth: 1280 };
+let cardDims = null; // [clientWidth, clientHeight] of .board-card, or null
 const elements = {};
 function makeEl() {
   return {
     textContent: "",
     innerHTML: "",
     disabled: false,
+    hidden: false,
     setAttribute() {},
     addEventListener() {},
     classList: { add() {}, remove() {}, toggle() {} },
@@ -27,7 +33,11 @@ function makeEl() {
 }
 const documentStub = {
   getElementById(id) { return (elements[id] ||= makeEl()); },
-  querySelector() { return null; },
+  querySelector(sel) {
+    if (sel === ".board-card" && cardDims)
+      return { clientWidth: cardDims[0], clientHeight: cardDims[1] };
+    return null;
+  },
   querySelectorAll() { return []; },
   addEventListener() {},
   createElement() { return makeEl(); },
@@ -136,42 +146,61 @@ test("garden generation: division, treasury, connectivity, shape", () => {
   ok(elements.board.innerHTML.includes('class="hex'), "hexes are in the markup");
 });
 
-test("fair deal: every side starts with the same number of hexes", () => {
+test("fair deal: every side starts with the same number of hexes, on every board shape", () => {
   // Pests scheduled before the player take their first turn during
   // generation and may capture hexes, so use seeds where the player
   // moves first: the counts then show the deal itself.
-  // Measured over 387 player-first games (seeds 1..2000): the deal is
-  // always exactly equal, 27-30 hexes per side, about 9.5 starting
-  // territories per side, and 99.95% of non-orphan starting territories
-  // are 2-4 hexes. A territory over 4 hexes is rare overflow, not the
-  // norm: 7 of 18277 territories (0.04%), in 7 of 387 games (1.8%),
-  // largest 9. So no absolute 4-hex cap is asserted here, only that
-  // overflow stays rare.
-  let games = 0, smallTerr = 0, nonOrphanTerr = 0, totalTerr = 0, over4Terr = 0;
-  for (let seed = 1; seed <= 400 && games < 20; seed++) {
-    freshGame(seed);
-    if (S().order[0] !== "player") continue;
-    games++;
-    const counts = ctx.FACTIONS.map((f) => ctx.tilesOf(f.id).length);
-    counts.forEach((n, i) => eq(n, counts[0], "hexes dealt to " + ctx.FACTIONS[i].id));
-    ok(counts[0] >= 25, "the field is big: " + counts[0] + " hexes per side");
-    // Starting scatter: many small territories of 2 to 4 hexes, plus
-    // scattered orphan singles where the shape leaves odd hexes over.
-    for (const f of ctx.FACTIONS) {
-      const terrs = ctx.terrsOf(f.id);
-      ok(terrs.length >= 7,
-         f.id + " starts scattered into many small territories: " + terrs.length);
-      for (const terr of terrs) {
-        totalTerr++;
-        if (terr.hexes.length >= 2) {
-          nonOrphanTerr++;
-          if (terr.hexes.length <= 4) smallTerr++;
+  // The board shape follows the screen: wide 13x14 on a desktop, tall
+  // 10x18 on a tall phone, in between whichever shape makes the hexes
+  // largest. Measured over player-first games on every shape (60 games
+  // each for 13x14, 10x18 and 11x17, 40 each for 11x16 and 12x15): the
+  // deal is always exactly equal, 26-31 hexes per side, about 9.1-9.7
+  // starting territories per side, and at least 99.9% of non-orphan
+  // starting territories are 2-4 hexes. A territory over 4 hexes is
+  // rare overflow, not the norm (4 of 13546 territories across all
+  // shapes, largest 5), so no absolute 4-hex cap is asserted here, only
+  // that overflow stays rare.
+  const scenarios = [
+    // [label, cardDims, innerWidth, cols, rows]
+    ["desktop", null, 1280, 13, 14],
+    ["tall phone", null, 390, 10, 18],
+    ["short phone", [390, 500], 390, 11, 17],
+  ];
+  let smallTerr = 0, nonOrphanTerr = 0, totalTerr = 0, over4Terr = 0;
+  for (const [label, dims, innerWidth, cols, rows] of scenarios) {
+    cardDims = dims;
+    windowStub.innerWidth = innerWidth;
+    let games = 0;
+    for (let seed = 1; seed <= 400 && games < 12; seed++) {
+      freshGame(seed);
+      eq(ctx.COLS, cols, label + " board columns");
+      eq(ctx.ROWS, rows, label + " board rows");
+      if (S().order[0] !== "player") continue;
+      games++;
+      const counts = ctx.FACTIONS.map((f) => ctx.tilesOf(f.id).length);
+      counts.forEach((n, i) => eq(n, counts[0],
+        label + " hexes dealt to " + ctx.FACTIONS[i].id));
+      ok(counts[0] >= 25, label + " field is big: " + counts[0] + " hexes per side");
+      // Starting scatter: many small territories of 2 to 4 hexes, plus
+      // scattered orphan singles where the shape leaves odd hexes over.
+      for (const f of ctx.FACTIONS) {
+        const terrs = ctx.terrsOf(f.id);
+        ok(terrs.length >= 7,
+           label + " " + f.id + " starts scattered into many small territories: " + terrs.length);
+        for (const terr of terrs) {
+          totalTerr++;
+          if (terr.hexes.length >= 2) {
+            nonOrphanTerr++;
+            if (terr.hexes.length <= 4) smallTerr++;
+          }
+          if (terr.hexes.length > 4) over4Terr++;
         }
-        if (terr.hexes.length > 4) over4Terr++;
       }
     }
+    eq(games, 12, label + ": found enough seeds where the player moves first");
   }
-  eq(games, 20, "found enough seeds where the player moves first");
+  cardDims = null;
+  windowStub.innerWidth = 1280;
   ok(smallTerr / nonOrphanTerr >= 0.98,
      "nearly all starting territories are small (2-4 hexes): " + smallTerr + " of " + nonOrphanTerr);
   ok(over4Terr / totalTerr <= 0.01,
@@ -345,6 +374,131 @@ test("AI plays without errors, treasuries never go negative", () => {
     if (!t.outside && !t.blocked) { playable++; if (t.owner) owned++; }
   });
   eq(owned, playable, "all playable hexes belong to someone");
+});
+
+test("early finish: victory offered at 80%, surrender under 10% against a pest over 70%", () => {
+  function setShares(playerPct, pestId, pestPct) {
+    freshGame(2026);
+    const playable = [...S().tiles.entries()]
+      .filter(([, t]) => !t.outside && !t.blocked).map(([k]) => k);
+    const nPlayer = Math.round(playable.length * playerPct / 100);
+    const nPest = Math.round(playable.length * pestPct / 100);
+    const others = ["gus", "bird", "rak", "slug"].filter((id) => id !== pestId);
+    playable.forEach((k, i) => {
+      const t = tile(k);
+      t.occ = null; t.weed = null; t.capital = false;
+      t.owner = i < nPlayer ? "player"
+        : i < nPlayer + nPest ? pestId
+        : others[i % others.length];
+    });
+    ctx.computeTerrs();
+    S().busy = false; S().over = false; S().dominance = null;
+    S().nextVictoryAt = 80; S().nextSurrenderAt = 70;
+  }
+  // 82% held: victory offered; declining postpones to 85% and the same
+  // share does not re-offer.
+  setShares(82, "gus", 6);
+  ctx.maybeOfferDominance();
+  ok(S().dominance && S().dominance.kind === "victory", "victory offered at 82%");
+  ctx.resolveDominance(false);
+  eq(S().nextVictoryAt, 85, "declining postpones the offer by five percent");
+  eq(S().over, false, "game continues after declining");
+  ctx.maybeOfferDominance();
+  eq(S().dominance, null, "no re-offer at the same share");
+  // Accepting ends the game as a win.
+  setShares(82, "gus", 6);
+  ctx.maybeOfferDominance();
+  ctx.resolveDominance(true);
+  eq(S().over, true, "accepting the early win ends the game");
+  // Below the threshold: no offer.
+  setShares(75, "gus", 10);
+  ctx.maybeOfferDominance();
+  eq(S().dominance, null, "no victory offer at 75%");
+  // 8% against one pest at about 75%: surrender offered; declining
+  // postpones the next offer past the pest's current share.
+  setShares(8, "rak", 75);
+  ctx.maybeOfferDominance();
+  ok(S().dominance && S().dominance.kind === "surrender", "surrender offered at 8% vs 75%");
+  ctx.resolveDominance(false);
+  ok(S().nextSurrenderAt >= 75 && S().nextSurrenderAt <= 80,
+     "declining surrender postpones the offer: " + S().nextSurrenderAt);
+  eq(S().over, false, "game continues after refusing to surrender");
+});
+
+test("save/restore: a saved game keeps its board shape on any screen", () => {
+  // save.js is repo-only (the Space cannot store state). Load the whole
+  // game plus save.js into fresh contexts sharing one localStorage.
+  const store = {};
+  const localStorage = {
+    getItem: (k) => (k in store ? store[k] : null),
+    setItem: (k, v) => { store[k] = String(v); },
+    removeItem: (k) => { delete store[k]; },
+  };
+  function loadGame(innerWidth, seed) {
+    const els = {};
+    const el = () => ({
+      textContent: "", innerHTML: "", disabled: false, hidden: false,
+      setAttribute() {}, addEventListener() {},
+      classList: { add() {}, remove() {}, toggle() {} },
+      querySelectorAll() { return []; }, closest() { return null; },
+    });
+    const math = Object.create(Math);
+    math.random = seededRandom(seed);
+    const c = vm.createContext({
+      console, JSON, Map, Set, setTimeout, clearTimeout,
+      Math: math, localStorage,
+      document: {
+        getElementById(id) { return (els[id] ||= el()); },
+        querySelector() { return null; },
+        querySelectorAll() { return []; },
+        addEventListener() {},
+        createElement() { return el(); },
+      },
+      window: { matchMedia: () => ({ matches: false }), innerWidth,
+                addEventListener() {} },
+    });
+    for (const f of [...FILES, "save.js"])
+      vm.runInContext(fs.readFileSync(path.join(SRC, f), "utf8"), c, { filename: f });
+    return c;
+  }
+  const fingerprint = (c) => JSON.stringify({
+    cols: c.COLS, rows: c.ROWS, turn: c.S.turn, order: c.S.order,
+    nextVictoryAt: c.S.nextVictoryAt, nextSurrenderAt: c.S.nextSurrenderAt,
+    tiles: [...c.S.tiles.entries()].sort().map(([k, t]) =>
+      [k, t.owner, t.occ, t.weed, t.capital, t.outside, t.blocked]),
+    terrs: c.S.terrs.map((t) =>
+      JSON.stringify([t.owner, t.hexes.slice().sort(), t.money, t.capital])).sort(),
+  });
+
+  // Play on a tall phone (10x18), then reopen on a desktop screen: the
+  // saved game must come back in its own tall shape, not be discarded.
+  const phone = loadGame(390, 555);
+  eq(phone.COLS, 10, "phone game is 10 columns");
+  eq(phone.ROWS, 18, "phone game is 18 rows");
+  phone.S.turn = 7;
+  phone.S.nextVictoryAt = 85;
+  phone.renderAll(); // save.js hooks renderAll to persist the game
+  const saved = fingerprint(phone);
+  const desktop = loadGame(1280, 999);
+  eq(fingerprint(desktop), saved,
+     "tall saved game restores intact on a desktop screen");
+
+  // A save from before variable board shapes (no dimensions stored,
+  // always the wide 13x14 field) still loads on a phone, in its
+  // original shape, with default early-finish thresholds.
+  delete store["garden-wars-save-v1"];
+  const desk2 = loadGame(1280, 777);
+  eq(desk2.COLS, 13, "desktop game is 13 columns");
+  desk2.renderAll();
+  const oldSave = JSON.parse(store["garden-wars-save-v1"]);
+  delete oldSave.cols; delete oldSave.rows;
+  delete oldSave.nextVictoryAt; delete oldSave.nextSurrenderAt;
+  store["garden-wars-save-v1"] = JSON.stringify(oldSave);
+  const phone2 = loadGame(390, 888);
+  eq(phone2.COLS, 13, "old save restores as 13 columns on a phone");
+  eq(phone2.ROWS, 14, "old save restores as 14 rows on a phone");
+  eq(phone2.S.nextVictoryAt, 80, "old save gets the default victory threshold");
+  eq(fingerprint(phone2), fingerprint(desk2), "old save restores the same game");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

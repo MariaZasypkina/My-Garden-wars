@@ -5,7 +5,12 @@
    written to localStorage after every change and restored on load, so
    closing and reopening the app does not reset the game. All storage
    access is wrapped in try/catch: unavailable storage must never break
-   the game. */
+   the game. The board shape varies with the screen (wide 13x14 on a
+   desktop, tall shapes on phones), so the save carries its own
+   dimensions and a saved game always restores in the shape it was
+   played in, whatever shape the current screen would pick for a new
+   garden. Saves from before variable shapes have no dimensions and
+   were always 13x14. */
 (function () {
   var KEY = "garden-wars-save-v1";
   var FACTION_IDS = FACTIONS.map(function (f) { return f.id; });
@@ -18,8 +23,12 @@
     });
     return {
       v: 1,
+      cols: COLS,
+      rows: ROWS,
       diff: S.diff,
       turn: S.turn,
+      nextVictoryAt: S.nextVictoryAt,
+      nextSurrenderAt: S.nextSurrenderAt,
       order: S.order ? S.order.slice() : null,
       sel: S.sel,
       selUnit: S.selUnit,
@@ -59,11 +68,20 @@
       if (FACTION_IDS.indexOf(data.order[i]) < 0 || seenOrder[data.order[i]]) return false;
       seenOrder[data.order[i]] = true;
     }
-    if (!Array.isArray(data.tiles) || data.tiles.length !== COLS * ROWS) return false;
-    if (!Array.isArray(data.terrs) || !Array.isArray(data.log)) return false;
+    if (!Array.isArray(data.tiles) || !Array.isArray(data.terrs) || !Array.isArray(data.log)) return false;
+    // Board dimensions: the save's own, so the game restores in the shape
+    // it was played in. Older saves carry none and were always 13x14.
+    var cols = data.cols, rows = data.rows;
+    function saneDim(n) { return typeof n === "number" && Math.floor(n) === n && n >= 5 && n <= 30; }
+    if (!saneDim(cols) || !saneDim(rows)) {
+      if (data.tiles.length === 13 * 14) { cols = 13; rows = 14; }
+      else if (data.tiles.length === COLS * ROWS) { cols = COLS; rows = ROWS; }
+      else return false;
+    }
+    if (data.tiles.length !== cols * rows) return false;
 
     var tiles = new Map();
-    for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++)
+    for (var r = 0; r < rows; r++) for (var c = 0; c < cols; c++)
       tiles.set(key(c, r), { owner: null, occ: null, weed: null, capital: false, terr: -1, outside: true, blocked: null });
     for (var j = 0; j < data.tiles.length; j++) {
       var row = data.tiles[j];
@@ -101,9 +119,20 @@
       });
     }
 
+    // All validation passed: only now switch the board dimensions to the
+    // saved shape, so a rejected save never reshapes the fresh game that
+    // main.js already started for this screen.
+    COLS = cols; ROWS = rows;
     S = {
       tiles: tiles, terrs: oldTerrs, turn: data.turn, diff: data.diff,
       sel: null, selUnit: null, buy: null, over: false, busy: false,
+      nextVictoryAt: (typeof data.nextVictoryAt === "number" &&
+                      data.nextVictoryAt >= 80 && data.nextVictoryAt <= 100)
+                     ? data.nextVictoryAt : 80,
+      nextSurrenderAt: (typeof data.nextSurrenderAt === "number" &&
+                        data.nextSurrenderAt >= 70 && data.nextSurrenderAt <= 100)
+                       ? data.nextSurrenderAt : 70,
+      dominance: null,
       log: data.log.filter(function (e) { return e && typeof e.text === "string"; })
                     .map(function (e) { return { text: e.text, cls: e.cls || "" }; }),
       lastPlaced: null,

@@ -4,6 +4,8 @@ document.getElementById("board").addEventListener("click", function (e) {
   var g = e.target.closest("[data-key]");
   if (g) onTileClick(g.getAttribute("data-key"));
 });
+document.getElementById("btnDomAccept").addEventListener("click", function () { resolveDominance(true); });
+document.getElementById("btnDomDecline").addEventListener("click", function () { resolveDominance(false); });
 document.getElementById("shopBuy").addEventListener("click", function (e) {
   var b = e.target.closest("[data-buy]"); if (!b || b.disabled) return;
   var kind = b.getAttribute("data-buy");

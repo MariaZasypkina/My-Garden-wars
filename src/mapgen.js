@@ -40,7 +40,34 @@ function largestComponent(cellSet) {
   return best;
 }
 
+/* Pick the field shape that makes hexes as large as possible in the board
+   area this screen actually gives us. A tall 10x18 field is right for a
+   tall phone, but on a shorter screen (or with the app's bottom bar eating
+   height) it would be squeezed by height and the hexes would come out
+   smaller than the old wide field, so the shape adapts: same number of
+   hexes either way, largest tappable hex wins. The shape is fixed for the
+   whole match and re-picked for each new garden, so rotating or resizing
+   mid-game never reshapes the board under the player; the SVG rescales. */
+function pickBoardShape() {
+  var card = document.querySelector(".board-card");
+  var cw = card ? card.clientWidth : 0, ch = card ? card.clientHeight : 0;
+  if (!cw || !ch) { // no layout yet: fall back to screen width alone
+    if (window.innerWidth <= 640) { COLS = 10; ROWS = 18; } else { COLS = 13; ROWS = 14; }
+    return;
+  }
+  var shapes = [[10, 18], [11, 17], [11, 16], [12, 15], [13, 14]];
+  var best = null, bestHex = -1;
+  shapes.forEach(function (s) {
+    var vw = HEX * Math.sqrt(3) * (s[0] + 0.5) + HEX * 0.6;
+    var vh = HEX * 1.5 * (s[1] - 1) + HEX * 2 + 4;
+    var hexW = HEX * Math.sqrt(3) * Math.min(cw / vw, ch / vh);
+    if (hexW > bestHex + 0.01) { bestHex = hexW; best = s; }
+  });
+  COLS = best[0]; ROWS = best[1];
+}
+
 function newGame(diffName) {
+  pickBoardShape();
   var tiles = new Map();
   for (var r = 0; r < ROWS; r++) for (var c = 0; c < COLS; c++)
     tiles.set(key(c, r), { owner: null, occ: null, weed: null, capital: false, terr: -1, outside: true, blocked: null });
@@ -48,7 +75,11 @@ function newGame(diffName) {
   S = {
     tiles: tiles, terrs: [], turn: 1, diff: diffName || "normal",
     sel: null, selUnit: null, buy: null, over: false, busy: false,
-    log: [], lastPlaced: null, undoStack: [], capitalPreference: null, order: null
+    log: [], lastPlaced: null, undoStack: [], capitalPreference: null, order: null,
+    // Early finish offers: win at 80% of the garden, surrender when under
+    // 10% against one pest over 70%. Declining pushes the next offer five
+    // percent further, so it does not nag every turn.
+    nextVictoryAt: 80, nextSurrenderAt: 70, dominance: null
   };
 
   // Board shape: a fresh uneven outline each time, not a rectangle.
